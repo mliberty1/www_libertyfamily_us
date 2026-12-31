@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} - Liberty Family{% endblock %}
+{% block content %}
+<h1>{{ group.name }}</h1>
+{% include "admin/_nav.html" %}
+<form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% set v = {} %}
+    {% include "admin/_group_fields.html" %}
+
+    <h2>Members</h2>
+    <table>
+        <tr><th>Person</th><th>In</th><th>Out</th><th>Not answered</th></tr>
+        {% for person, status in people %}
+        <tr>
+            <td>{{ person.name }}</td>
+            <td><input type="radio" name="member-{{ person.id }}" value="in" aria-label="{{ person.name }} in" {{ 'checked' if status == 'in' }}></td>
+            <td><input type="radio" name="member-{{ person.id }}" value="out" aria-label="{{ person.name }} out" {{ 'checked' if status == 'out' }}></td>
+            <td><input type="radio" name="member-{{ person.id }}" value="" aria-label="{{ person.name }} not answered" {{ 'checked' if not status }}></td>
+        </tr>
+        {% endfor %}
+    </table>
+    <button type="submit">Save</button>
+</form>
+
+<form method="post" action="{{ url_for('admin.group_delete', group_id=group.id) }}"
+      onsubmit="return confirm('Delete this group and its sign-ups?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="quiet danger">Delete this group</button>
+</form>
+{% endblock %}

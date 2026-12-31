@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}People - Liberty Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>People</h1>
+{% include "admin/_nav.html" %}
+<p><a class="button" href="{{ url_for('admin.user_new') }}">Add a person</a></p>
+<table>
+    <tr><th>Name</th><th>Email</th><th>Household</th><th>Groups</th><th></th></tr>
+    {% for user in users %}
+    <tr class="{{ '' if user.is_active else 'inactive' }}">
+        <td><a href="{{ url_for('admin.user_detail', user_id=user.id) }}">{{ user.name }}</a>
+            {% if user.nickname %}<span class="hint">({{ user.nickname }})</span>{% endif %}</td>
+        <td>{{ user.email or '' }}</td>
+        <td>{{ user.household.name if user.household else '' }}</td>
+        <td>{{ user.memberships | selectattr('status', 'equalto', 'in') | map(attribute='group.name') | sort | join(', ') }}</td>
+        <td>{% if user.is_admin %}<span class="pill in">Admin</span>{% endif %}
+            {% if not user.is_active %}<span class="pill out">Inactive</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}

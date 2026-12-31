@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Email - Liberty Family{% endblock %}
+{% block content %}
+<h1>Email</h1>
+{% include "admin/_nav.html" %}
+{% set audience = form.get('audience', 'chosen') %}
+<form method="post" class="stack"
+      onsubmit="return confirm('Send this email now?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Send to
+        <select name="audience" id="audience">
+            <option value="chosen" {{ 'selected' if audience == 'chosen' }}>People ticked below</option>
+            <option value="all" {{ 'selected' if audience == 'all' }}>Everyone active</option>
+            {% for group in groups %}
+            <option value="group-{{ group.id }}" {{ 'selected' if audience == 'group-%d' % group.id }}>Members of {{ group.name }}</option>
+            {% endfor %}
+        </select></label>
+    <fieldset id="chosen">
+        <legend>People</legend>
+        {% for person in people %}
+        <label class="check"><input type="checkbox" name="user_ids" value="{{ person.id }}"
+            {{ 'checked' if person.id in chosen }} {{ 'disabled' if not person.email }}>
+            {{ person.name }}{% if not person.email %} <span class="hint">(no email)</span>{% endif %}</label>
+        {% endfor %}
+    </fieldset>
+    <label>Subject
+        <input name="subject" maxlength="200" required value="{{ form.get('subject', default_subject) }}"></label>
+    <label>Message
+        <span class="hint">{{ '{{ display_name }}' }}, {{ '{{ name }}' }} and {{ '{{ login_url }}' }} are filled in per person</span>
+        <textarea name="body" rows="14" required>{{ form.get('body', default_body) }}</textarea></label>
+    <button type="submit">Send</button>
+</form>
+<script>
+    const audience = document.getElementById('audience');
+    const chosen = document.getElementById('chosen');
+    const sync = () => { chosen.hidden = audience.value !== 'chosen'; };
+    audience.addEventListener('change', sync);
+    sync();
+</script>
+{% endblock %}

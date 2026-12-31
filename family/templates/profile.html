@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Profile - Liberty Family{% endblock %}
+{% block content %}
+<h1>{{ user.name }}</h1>
+<form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Nickname <span class="hint">shown instead of your name, if set</span>
+        <input name="nickname" maxlength="50" value="{{ user.nickname or '' }}"></label>
+    <label>Email
+        <input name="email" type="email" maxlength="254" value="{{ user.email or '' }}"></label>
+    <button type="submit">Save</button>
+</form>
+
+<h2>Your login link</h2>
+<p>Bookmark this link, or open it on a new device to sign in there. Anyone
+   who has it can sign in as you.</p>
+<p><input class="link-box" readonly value="{{ link }}" onfocus="this.select()"></p>
+<form method="post" action="{{ url_for('auth.new_link') }}"
+      onsubmit="return confirm('Your old links will stop working on every device. Continue?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="quiet">Get a new link</button>
+</form>
+{% endblock %}

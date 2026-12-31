@@ -7,7 +7,7 @@ own, and the old sites keep running until their redirect flips.
 | Stage | Scope                                             | Status  |
 |-------|---------------------------------------------------|---------|
 | 0     | Baseline site and push-to-deploy                  | Done    |
-| 1     | Users, login, groups, email, admin                | Planned |
+| 1     | Users, login, groups, email, admin                | Done    |
 | 2     | Cookbook moves to `/cookbook`                     | Planned |
 | 3     | Bowl pool moves to `/bowl`, gains seasons         | Planned |
 | 4     | Game scores at `/games` (Oh Hell, Hearts, others) | Planned |
@@ -77,8 +77,10 @@ Cross-cutting:
 - CSRF protection on every form; the deploy webhook is exempt.
 - Sessions last a year and are re-checked on each request, so
   deactivating a person or revoking a token takes effect at once.
-- New environment variables: `DATABASE_PATH`, `MAILGUN_API_KEY`,
-  `MAILGUN_DOMAIN`, `EMAIL_FROM`, `REPLY_TO`.
+- New environment variables: `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`,
+  `EMAIL_FROM`, `REPLY_TO`; see [deployment](../deployment.md).
+
+How to use it is in [users](../users.md).
 
 ## Stage 2: cookbook
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ExecStart for family.service on edge. Every (re)start is a deploy:
-# fast-forward to origin/main, sync the venv, then exec gunicorn. The prep
+# fast-forward to origin/main, sync the venv, migrate the database, then exec
+# gunicorn. The prep
 # steps fail open: a GitHub or PyPI outage, or a bad push, logs a warning and
 # the last code on disk still serves. Recovery from a broken deploy is
 # therefore "push a fix, then systemctl restart family".
@@ -36,6 +37,10 @@ if [[ "$NEW" != "$(cat "$STAMP" 2>/dev/null)" ]]; then
         log "WARNING: pip install failed; continuing with existing venv"
     fi
 fi
+
+export DATABASE_PATH="${DATABASE_PATH:-/var/family/data/family.db}"
+"$VENV/bin/flask" --app wsgi db upgrade 2>>"$LOG" \
+    || log "WARNING: database migration failed; see $LOG"
 
 GIT_SHA=$(git rev-parse HEAD 2>/dev/null || echo unknown)
 export GIT_SHA

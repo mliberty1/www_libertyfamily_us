@@ -4,14 +4,30 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
+    <meta name="referrer" content="same-origin">
     <title>{% block title %}Liberty Family{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <header>
         <a class="site-name" href="{{ url_for('core.index') }}">Liberty Family</a>
+        <nav>
+            {% if current_user %}
+                {% if current_user.is_admin %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
+                <a href="{{ url_for('auth.profile') }}">{{ current_user.display_name }}</a>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="link" type="submit">Sign out</button>
+                </form>
+            {% else %}
+                <a href="{{ url_for('auth.login') }}">Sign in</a>
+            {% endif %}
+        </nav>
     </header>
-    <main>
+    <main class="{% block main_class %}{% endblock %}">
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+            <p class="flash {{ category }}" role="status">{{ message }}</p>
+        {% endfor %}
         {% block content %}{% endblock %}
     </main>
 </body>

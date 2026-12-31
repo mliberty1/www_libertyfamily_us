@@ -1,0 +1,12 @@
+<label>Name
+    <input name="name" maxlength="100" required value="{{ v.get('name', group.name if group else '') }}"></label>
+<label>Application
+    <select name="app" required>
+        {% for app in apps %}
+        <option value="{{ app.key }}" {{ 'selected' if v.get('app', group.app if group else '') == app.key }}>{{ app.name }}</option>
+        {% endfor %}
+    </select></label>
+<label>Year <span class="hint">leave blank if it is not yearly</span>
+    <input name="year" inputmode="numeric" maxlength="4" value="{{ v.get('year', (group.year or '') if group else '') }}"></label>
+<label class="check"><input type="checkbox" name="self_service" value="1"
+    {{ 'checked' if (group and group.self_service) }}> People can opt in or out themselves</label>

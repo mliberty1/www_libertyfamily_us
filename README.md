@@ -15,20 +15,35 @@ belong in the database, never in the repo.
 ```bash
 python -m venv venv
 venv/bin/pip install -r requirements-dev.txt
-FLASK_ENV=development venv/bin/python wsgi.py
+export FLASK_ENV=development
+venv/bin/flask --app wsgi db upgrade
+venv/bin/flask --app wsgi users add "Your Name" you@example.com --admin
+venv/bin/flask --app wsgi run
 venv/bin/python -m pytest
 ```
 
 ## Layout
 
-| Path                | Purpose                                         |
-|---------------------|-------------------------------------------------|
-| `family/`           | The Flask package; `create_app()` is the factory |
-| `family/core.py`    | Landing page, `/healthz`, `/webhook/update`     |
-| `wsgi.py`           | gunicorn entry point (`wsgi:app`)               |
-| `deploy/`           | systemd unit and start script for edge          |
-| `doc/deployment.md` | How deployment works and first-time host setup  |
-| `tests/`            | pytest suite                                    |
+| Path                | Purpose                                           |
+|---------------------|---------------------------------------------------|
+| `family/`           | The Flask package; `create_app()` is the factory  |
+| `family/models.py`  | Database models, the source of truth for schema   |
+| `family/auth.py`    | Login links, session check, profile               |
+| `family/admin.py`   | Admin pages: people, groups, email, backup        |
+| `family/mail.py`    | Mailgun sender with per-person templates          |
+| `family/cli.py`     | `flask users ...` commands and importers          |
+| `family/core.py`    | Landing page, `/healthz`, `/webhook/update`       |
+| `migrations/`       | Alembic schema migrations                         |
+| `wsgi.py`           | gunicorn entry point (`wsgi:app`)                 |
+| `deploy/`           | systemd unit and start script for edge            |
+| `doc/`              | Users, deployment, and the consolidation plan     |
+| `tests/`            | pytest suite                                      |
+
+After changing a model, generate a migration and review it:
+
+```bash
+venv/bin/flask --app wsgi db migrate -m "what changed"
+```
 
 ## Deployment
 

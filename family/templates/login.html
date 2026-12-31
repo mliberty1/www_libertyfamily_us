@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Sign in - Liberty Family{% endblock %}
+{% block content %}
+<h1>Sign in</h1>
+<p>Use the personal link from your email. If you only have the code at the
+   end of the link, paste it here.</p>
+<form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <label>Code <input name="token" autocomplete="off" required></label>
+    <button type="submit">Sign in</button>
+</form>
+<p class="hint">Lost your link? Ask Matt to send a new one.</p>
+{% endblock %}

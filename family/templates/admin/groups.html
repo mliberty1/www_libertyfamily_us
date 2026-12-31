@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Groups - Liberty Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Groups</h1>
+{% include "admin/_nav.html" %}
+<table>
+    <tr><th>Name</th><th>Application</th><th>Year</th><th>Members</th><th></th></tr>
+    {% for group, count in groups %}
+    <tr>
+        <td><a href="{{ url_for('admin.group_detail', group_id=group.id) }}">{{ group.name }}</a></td>
+        <td>{{ app_by_key[group.app].name if group.app in app_by_key else group.app }}</td>
+        <td>{{ group.year or '' }}</td>
+        <td>{{ count }}</td>
+        <td>{% if group.self_service %}<span class="pill">Self-service</span>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="hint">No groups yet.</td></tr>
+    {% endfor %}
+</table>
+
+<h2>New group</h2>
+<form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% set v = form %}{% set group = none %}
+    {% include "admin/_group_fields.html" %}
+    <button type="submit">Create</button>
+</form>
+{% endblock %}

@@ -11,6 +11,7 @@ push to main
   -> systemd (Restart=always) runs deploy/family-start.sh
        git reset --hard origin/main
        pip install -r requirements.txt   (only when it changed)
+       flask db upgrade                  (apply schema migrations)
        exec gunicorn wsgi:app on 127.0.0.1:8882
   -> Actions polls /healthz until git_sha matches the pushed commit
 ```
@@ -33,10 +34,15 @@ and run `sudo systemctl restart family` once.
 
 ## Environment file
 
-| Variable       | Purpose                                                  |
-|----------------|----------------------------------------------------------|
-| `SECRET_KEY`   | Session signing key, unique to this site. Required.      |
-| `DEPLOY_TOKEN` | Must equal the repo's `DEPLOY_TOKEN` Actions secret.     |
+| Variable          | Purpose                                               |
+|-------------------|-------------------------------------------------------|
+| `SECRET_KEY`      | Session signing key, unique to this site. Required.   |
+| `DEPLOY_TOKEN`    | Must equal the repo's `DEPLOY_TOKEN` Actions secret.  |
+| `MAILGUN_API_KEY` | Mailgun sending key. Needed to send email.            |
+| `MAILGUN_DOMAIN`  | For example `mg.libertyfamily.us`.                    |
+| `EMAIL_FROM`      | For example `Liberty Family <postmaster@mg...>`.      |
+| `REPLY_TO`        | Optional address that receives replies.               |
+| `DATABASE_PATH`   | Optional; defaults to `/var/family/data/family.db`.   |
 
 Do not set `FLASK_ENV=development` on edge; it enables a fallback
 `SECRET_KEY`.

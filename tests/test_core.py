@@ -4,17 +4,7 @@ import pytest
 
 from family import DEV_SECRET_KEY, core, create_app
 
-TOKEN = 'test-deploy-token'
-
-
-@pytest.fixture
-def app():
-    return create_app({'TESTING': True, 'DEPLOY_TOKEN': TOKEN, 'GIT_SHA': 'abc123'})
-
-
-@pytest.fixture
-def client(app):
-    return app.test_client()
+from conftest import DEPLOY_TOKEN as TOKEN
 
 
 @pytest.fixture
@@ -36,8 +26,8 @@ def test_healthz_reports_commit(client):
     assert client.get('/healthz').get_json() == {'status': 'ok', 'git_sha': 'abc123'}
 
 
-def test_webhook_absent_without_token(shutdowns):
-    client = create_app({'TESTING': True, 'DEPLOY_TOKEN': None}).test_client()
+def test_webhook_absent_without_token(app, client, shutdowns):
+    app.config['DEPLOY_TOKEN'] = None
     assert client.post('/webhook/update').status_code == 404
     assert not shutdowns
 
@@ -69,14 +59,28 @@ def test_webhook_accepts_token_and_shuts_down(client, shutdowns):
     assert shutdowns == [True]
 
 
-def test_secret_key_required_in_production(monkeypatch):
+def test_secret_key_required_in_production(monkeypatch, tmp_path):
+    monkeypatch.setenv('DATABASE_PATH', str(tmp_path / 'family.db'))
     monkeypatch.delenv('SECRET_KEY', raising=False)
     monkeypatch.delenv('FLASK_ENV', raising=False)
     with pytest.raises(RuntimeError):
         create_app()
 
 
-def test_secret_key_dev_fallback(monkeypatch):
+def test_secret_key_dev_fallback(monkeypatch, tmp_path):
+    monkeypatch.setenv('DATABASE_PATH', str(tmp_path / 'family.db'))
     monkeypatch.delenv('SECRET_KEY', raising=False)
     monkeypatch.setenv('FLASK_ENV', 'development')
     assert create_app().config['SECRET_KEY'] == DEV_SECRET_KEY
+
+
+def test_webhook_is_exempt_from_csrf_but_forms_are_not(app, client, shutdowns):
+    app.config['WTF_CSRF_ENABLED'] = True
+    assert client.post('/login', data={'token': 'x'}).status_code == 400
+    response = client.post('/webhook/update', headers={'Authorization': f'Bearer {TOKEN}'})
+    assert response.status_code == 202
+
+
+def test_index_signed_out_lists_apps(client):
+    page = client.get('/').get_data(as_text=True)
+    assert 'Family Cookbook' in page and 'Sign in' in page

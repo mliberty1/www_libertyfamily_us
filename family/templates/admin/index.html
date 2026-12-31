@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Admin - Liberty Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+{% include "admin/_nav.html" %}
+<p>{{ user_count }} active people, {{ group_count }} groups.</p>
+<h2>Recent email</h2>
+{% if recent_email %}
+<table>
+    <tr><th>When (UTC)</th><th>To</th><th>Subject</th><th>Result</th></tr>
+    {% for entry in recent_email %}
+    <tr>
+        <td>{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ entry.to_address }}</td>
+        <td>{{ entry.subject }}</td>
+        <td>{% if entry.ok %}Sent{% else %}<span class="pill out">Failed</span> {{ entry.detail }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% else %}
+<p class="hint">Nothing sent yet.</p>
+{% endif %}
+{% endblock %}

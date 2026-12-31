@@ -1,10 +1,43 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Liberty Family</h1>
-<p>This site is being set up. For now, use the existing sites:</p>
+{% if not current_user %}
+<p>Sign in with your personal link to see everything.
+   <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endif %}
 <ul class="apps">
-    <li><a href="https://cookbook.libertyfamily.us/">Family Cookbook</a></li>
-    <li><a href="https://bowl.libertyfamily.us/">Bowl Pool</a></li>
-    <li><a href="https://mliberty1.github.io/oh_hell/">Oh Hell Scorecard</a></li>
+    {% for app in apps %}
+    <li>
+        {% if app.url %}<a href="{{ app.url }}">{% else %}<div class="soon">{% endif %}
+            <strong>{{ app.name }}</strong>
+            <span>{{ app.blurb }}</span>
+        {% if app.url %}</a>{% else %}</div>{% endif %}
+    </li>
+    {% endfor %}
 </ul>
+
+{% if groups %}
+<h2>Your sign-ups</h2>
+<table>
+    {% for group, status in groups %}
+    <tr>
+        <td>{{ group.name }}</td>
+        <td>
+            {% if status == 'in' %}<span class="pill in">In</span>
+            {% elif status == 'out' %}<span class="pill out">Out</span>
+            {% else %}<span class="pill">Not answered</span>{% endif %}
+        </td>
+        <td class="actions">
+            {% if group.self_service %}
+            <form method="post" action="{{ url_for('core.set_membership', group_id=group.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if status != 'in' %}<button name="status" value="in">Count me in</button>{% endif %}
+                {% if status != 'out' %}<button name="status" value="out" class="quiet">Opt out</button>{% endif %}
+            </form>
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
 {% endblock %}
