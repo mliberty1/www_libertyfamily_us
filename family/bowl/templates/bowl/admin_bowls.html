@@ -1,0 +1,163 @@
+{% extends "bowl/base.html" %}
+
+{% block title %}Admin: Manage Bowls - Bowl Pool{% endblock %}
+
+{% block content %}
+<h1>Admin: Manage Bowl Games</h1>
+
+<p><a href="{{ url_for('bowl.scoreboard') }}">&larr; Back to Scoreboard</a></p>
+
+<div class="card">
+    <h2>Update All Bowl Games</h2>
+    <p>Adds or updates every game in <code>{{ bowl_data_file }}</code> (dates, teams, current spreads, TV).
+       Games that have started or whose round is locked are left alone. No games are deleted.</p>
+    <form method="POST" action="{{ url_for('bowl.admin_import_bowls') }}"
+          onsubmit="return confirm('Update all bowl games from {{ bowl_data_file }}?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" class="btn btn-success">Update All Bowl Games</button>
+    </form>
+</div>
+
+{% if editing_bowl %}
+<div class="card" style="border: 2px solid #3498db;">
+    <h2>Edit Bowl Game</h2>
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="action" value="edit">
+        <input type="hidden" name="bowl_id" value="{{ editing_bowl.id }}">
+
+        <div class="form-group">
+            <label for="edit_name">Bowl Name:</label>
+            <input type="text" id="edit_name" name="name" value="{{ editing_bowl.name }}" required>
+        </div>
+
+        <div class="form-group">
+            <label for="edit_datetime_utc">Date/Time (UTC):</label>
+            <input type="datetime-local" id="edit_datetime_utc" name="datetime_utc"
+                   value="{{ editing_bowl.datetime_utc.strftime('%Y-%m-%dT%H:%M') }}" required>
+        </div>
+
+        <div class="form-group">
+            <label for="edit_round">Round/Group:</label>
+            <select id="edit_round" name="round" required>
+                <option value="first_round" {% if editing_bowl.round == 'first_round' %}selected{% endif %}>First Round</option>
+                <option value="quarterfinals" {% if editing_bowl.round == 'quarterfinals' %}selected{% endif %}>Quarterfinals</option>
+                <option value="semifinals" {% if editing_bowl.round == 'semifinals' %}selected{% endif %}>Semifinals</option>
+                <option value="championship" {% if editing_bowl.round == 'championship' %}selected{% endif %}>Championship</option>
+            </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div class="form-group">
+                <label for="edit_favored_team">Favored Team:</label>
+                <input type="text" id="edit_favored_team" name="favored_team" value="{{ editing_bowl.favored_team }}" required>
+            </div>
+
+            <div class="form-group">
+                <label for="edit_opponent">Opponent:</label>
+                <input type="text" id="edit_opponent" name="opponent" value="{{ editing_bowl.opponent }}" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="edit_spread">Spread (favored team adjustment, e.g., -3.5):</label>
+            <input type="number" id="edit_spread" name="spread" step="0.5" value="{{ editing_bowl.spread }}" required>
+        </div>
+
+        <div class="form-group">
+            <label for="edit_tv_channel">TV Channel (optional):</label>
+            <input type="text" id="edit_tv_channel" name="tv_channel" value="{{ editing_bowl.tv_channel or '' }}" placeholder="e.g., ESPN, ABC, FOX">
+        </div>
+
+        <button type="submit" class="btn btn-success">Save Changes</button>
+        <a href="{{ url_for('bowl.admin_bowls') }}" class="btn">Cancel</a>
+    </form>
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Add New Bowl Game</h2>
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="action" value="add">
+
+        <div class="form-group">
+            <label for="name">Bowl Name:</label>
+            <input type="text" id="name" name="name" required>
+        </div>
+
+        <div class="form-group">
+            <label for="datetime_utc">Date/Time (UTC):</label>
+            <input type="datetime-local" id="datetime_utc" name="datetime_utc" required>
+        </div>
+
+        <div class="form-group">
+            <label for="round">Round/Group:</label>
+            <select id="round" name="round" required>
+                <option value="first_round">First Round</option>
+                <option value="quarterfinals" selected>Quarterfinals</option>
+                <option value="semifinals">Semifinals</option>
+                <option value="championship">Championship</option>
+            </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div class="form-group">
+                <label for="favored_team">Favored Team:</label>
+                <input type="text" id="favored_team" name="favored_team" required>
+            </div>
+
+            <div class="form-group">
+                <label for="opponent">Opponent:</label>
+                <input type="text" id="opponent" name="opponent" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="spread">Spread (favored team adjustment, e.g., -3.5):</label>
+            <input type="number" id="spread" name="spread" step="0.5" required>
+        </div>
+
+        <div class="form-group">
+            <label for="tv_channel">TV Channel (optional):</label>
+            <input type="text" id="tv_channel" name="tv_channel" placeholder="e.g., ESPN, ABC, FOX">
+        </div>
+
+        <button type="submit" class="btn btn-success">Add Bowl Game</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Existing Bowl Games</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Bowl Name</th>
+                <th>Date/Time (UTC)</th>
+                <th>Matchup</th>
+                <th>Spread</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for bowl in bowls %}
+            <tr>
+                <td>{{ bowl.name }}</td>
+                <td>{{ bowl.datetime_utc.strftime('%b %d, %Y %I:%M %p') }}</td>
+                <td>{{ bowl.favored_team }} vs {{ bowl.opponent }}</td>
+                <td>{{ bowl.spread }}</td>
+                <td>
+                    <a href="{{ url_for('bowl.admin_bowls', edit=bowl.id) }}" class="btn">Edit</a>
+                    <form method="POST" style="display: inline;" onsubmit="return confirm('Delete {{ bowl.name }}?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="bowl_id" value="{{ bowl.id }}">
+                        <button type="submit" class="btn btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

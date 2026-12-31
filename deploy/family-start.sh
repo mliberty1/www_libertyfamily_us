@@ -48,4 +48,6 @@ export DATABASE_PATH="${DATABASE_PATH:-/var/family/data/family.db}"
 GIT_SHA=$(git rev-parse HEAD 2>/dev/null || echo unknown)
 export GIT_SHA
 log "starting gunicorn at $GIT_SHA"
+# Lets one worker run the bowl score updater; see family/bowl/service.py.
+export FAMILY_BACKGROUND_JOBS=1
 exec "$VENV/bin/gunicorn" wsgi:app --bind 127.0.0.1:8882 --workers 2

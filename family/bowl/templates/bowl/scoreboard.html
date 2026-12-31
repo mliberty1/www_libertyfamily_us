@@ -1,0 +1,470 @@
+{% extends "bowl/base.html" %}
+
+{% block title %}Scoreboard - Bowl Pool{% endblock %}
+
+{# Styles for this page are in static/theme.css #}
+
+{# On small screens the whole page scrolls instead of the table's box #}
+{% block body_class %}page-scroll{% endblock %}
+
+{% block content %}
+{%- set ns = namespace(max=-9999) -%}
+{#- Each participant's total so far, built up game by game down the table -#}
+{%- set running = {} -%}
+{%- for p in participants -%}
+  {%- if scores[p.id]['total'] > ns.max %}{% set ns.max = scores[p.id]['total'] %}{% endif -%}
+{%- endfor -%}
+<div class="page-head">
+    <h1 class="page-title">{% if shown_season != season %}{{ shown_season }} Results{% else %}Scoreboard{% endif %}</h1>
+    <div class="controls no-print" id="page-options">
+        <button type="button" onclick="window.print()">Print</button>
+    </div>
+</div>
+
+<div class="pinned-head" id="pinned-head" aria-hidden="true"></div>
+<div class="scoreboard-table">
+    <table id="scoreboard" style="--cols: {{ participants|length }}">
+        <thead>
+            <tr>
+                <th class="game-col">Bowl Game</th>
+                {% for participant in participants -%}
+                <th class="participant-col{% if scores[participant.id]['total'] == ns.max %} is-leader{% endif %}"><span class="p-name">{{ participant.display_name }}</span><span class="p-total">{{ scores[participant.id]['total'] }}</span></th>
+                {%- endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for bowl in bowls -%}
+            {%- set has_score = bowl.favored_team_score is not none and bowl.status in ['final', 'in_progress'] -%}
+            {%- set winner = bowl.get_winner() if bowl.status == 'final' else none -%}
+            {#- Clock, down and who has the ball, while the game is being played -#}
+            {%- set now = live.get(bowl.id) if bowl.status == 'in_progress' else none -%}
+            {#- Who is ahead right now once the spread is applied (none when level) -#}
+            {%- set leading = none -%}
+            {%- if bowl.status == 'in_progress' and has_score and bowl.opponent_score is not none and not bowl.is_ignored -%}
+              {%- set margin = bowl.favored_team_score + bowl.spread - bowl.opponent_score -%}
+              {%- set leading = 'favored' if margin > 0 else ('opponent' if margin < 0 else none) -%}
+            {%- endif -%}
+            <tr data-bowl-id="{{ bowl.id }}" class="game-{{ bowl.status }}">
+                <td class="game-cell">
+                    <div class="game-top">
+                        <span class="game-name">{{ bowl.name }}</span>
+                        {% if bowl.status == 'final' %}<span class="badge badge-final">Final</span>
+                        {% elif bowl.status == 'in_progress' and now and now.field %}<button type="button" class="badge badge-live field-open" data-field="{{ bowl.id }}" title="Show the field">Live</button>
+                        {% elif bowl.status == 'in_progress' %}<span class="badge badge-live">Live</span>
+                        {% elif bowl.status == 'canceled' %}<span class="badge badge-final">Canceled</span>
+                        {% endif %}
+                    </div>
+                    <div class="team{% if winner == 'favored' %} is-winner{% elif winner == 'opponent' %} is-loser{% elif winner == 'push' %} is-push{% endif %}{% if leading == 'favored' %} is-leading{% endif %}">
+                        <span class="team-name">{{ bowl.favored_team }}</span>{% if now and now.possession == 'favored' %}<span class="has-ball" title="Has the ball">&#127944;</span>{% endif %}<span class="team-spread">{{ ('+' if bowl.spread >= 0 else '-') ~ (bowl.spread|abs|int if bowl.spread == (bowl.spread|int) else bowl.spread|abs) }}</span>
+                        {%- if has_score %}<span class="team-pts">{{ bowl.favored_team_score }}</span>{% endif %}
+                    </div>
+                    <div class="team{% if winner == 'opponent' %} is-winner{% elif winner == 'favored' %} is-loser{% elif winner == 'push' %} is-push{% endif %}{% if leading == 'opponent' %} is-leading{% endif %}">
+                        <span class="team-name">{{ bowl.opponent }}</span>{% if now and now.possession == 'opponent' %}<span class="has-ball" title="Has the ball">&#127944;</span>{% endif %}
+                        {%- if has_score %}<span class="team-pts">{{ bowl.opponent_score }}</span>{% endif %}
+                    </div>
+                    {%- if bowl.status not in ['final', 'canceled'] %}
+                    <div class="game-meta">
+                        {% if now and now.clock -%}
+                        <span class="live-clock"{% if now.field %} data-field="{{ bowl.id }}"{% endif %}>{{ now.clock }}</span>
+                        {% if now.down %}<span class="live-down{% if now.red_zone %} is-red-zone{% endif %}"{% if now.field %} data-field="{{ bowl.id }}"{% endif %}>{{ now.down }}</span>{% endif %}
+                        {%- else -%}
+                        <span class="game-time" data-utc="{{ bowl.datetime_utc.isoformat() }}Z">{{ bowl.datetime_utc.strftime('%b %d, %I:%M %p UTC') }}</span>
+                        {%- endif %}
+                        {% if bowl.tv_channel %}<span class="tv">{{ bowl.tv_channel }}</span>{% endif %}
+                    </div>
+                    {%- endif %}
+                </td>
+                {% for participant in participants -%}
+                <td class="pick-cell {#  -#}
+                    {%- set pick = pick_dict.get((participant.id, bowl.id)) -%}
+                    {%- set is_round_locked = round_locked.get(bowl.round, False) -%}
+                    {%- if bowl.get_winner() == 'push' or bowl.is_ignored -%}
+                        pick-push
+                    {%- elif bowl.status == 'final' and pick -%}
+                        {%- if pick.is_winner() -%}
+                            pick-winner
+                        {%- elif pick.is_winner() == False -%}
+                            pick-loser
+                        {%- else -%}
+                            pick-push
+                        {%- endif -%}
+                    {%- elif leading and pick -%}
+                        {{- 'pick-ahead' if pick.picked_team == leading else 'pick-behind' -}}
+                    {%- elif not is_round_locked -%}
+                        pick-pending
+                    {%- elif is_round_locked and bowl.status == 'not_started' and pick -%}
+                        {%- set count = pick_counts[bowl.id][pick.picked_team] -%}
+                        {%- if count == 1 -%}
+                            pick-unique
+                        {%- elif count == 2 -%}
+                            pick-rare
+                        {%- endif -%}
+                    {%- endif -%}
+                    ">
+                    {%- if pick -%}
+                        {%- if is_round_locked or bowl.status in ['final', 'in_progress'] -%}
+                            <span class="pick-team">{{ bowl.favored_team if pick.picked_team == 'favored' else bowl.opponent }}</span>
+                            {%- if bowl.status == 'final' -%}
+                                {#- This game's points on the left, the running total on the right -#}
+                                {%- set game_pts = scores[participant.id].get(bowl.id, 0) -%}
+                                {%- set _ = running.update({participant.id: running.get(participant.id, 0) + game_pts}) -%}
+                                <span class="pick-points">
+                                    {#- -#}<span class="game-pts" title="This game">{% if game_pts > 0 %}+{% endif %}{{ game_pts }}</span>
+                                    {#- -#}<span class="run-total" title="Running total">{{ running[participant.id] }}</span>
+                                {#- -#}</span>
+                            {%- endif -%}
+                        {%- else -%}
+                            <span class="pick-hidden">Hidden</span>
+                        {%- endif -%}
+                    {%- else -%}
+                        <span class="pick-none">&ndash;</span>
+                    {%- endif -%}
+                </td>
+                {% endfor -%}
+            </tr>
+            {% endfor %}
+            <tr class="total-row">
+                <td class="game-cell">Total</td>
+                {% for participant in participants %}
+                <td class="pick-cell{% if scores[participant.id]['total'] == ns.max %} is-leader{% endif %}">{{ scores[participant.id]['total'] }}</td>
+                {% endfor %}
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+{# The field view: opened from a live game's "Live" badge, filled in by script #}
+<dialog id="field-dialog" class="field-dialog" aria-labelledby="field-title">
+    <div class="field-head">
+        <h2 id="field-title"></h2>
+        <button type="button" class="field-close" id="field-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="field-body" id="field-body"></div>
+</dialog>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Convert UTC times to local timezone
+function localizeGameTimes() {
+    const gameTimes = document.querySelectorAll('.game-time');
+    gameTimes.forEach(function(timeElement) {
+        const utcTime = timeElement.getAttribute('data-utc');
+        if (utcTime) {
+            const date = new Date(utcTime);
+            // Format: "Dec 20, 3:30 PM EST"
+            const options = {
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+                timeZoneName: 'short'
+            };
+            timeElement.textContent = date.toLocaleString('en-US', options);
+        }
+    });
+}
+
+// Small screens show the name row as a copy above the table's box, pinned to
+// the top of the screen (see theme.css). Rebuilt whenever the table changes.
+function buildPinnedHead() {
+    const pinned = document.getElementById('pinned-head');
+    const table = document.getElementById('scoreboard');
+    const copy = document.createElement('table');
+    copy.style.cssText = table.style.cssText;   // carries --cols
+    copy.appendChild(table.tHead.cloneNode(true));
+    // Give the copy exactly as much sideways travel as the box has.
+    const box = document.querySelector('.scoreboard-table');
+    const track = document.createElement('div');
+    track.style.width = box.scrollWidth + 'px';
+    copy.style.width = table.offsetWidth + 'px';
+    track.appendChild(copy);
+    pinned.replaceChildren(track);
+    pinned.scrollLeft = box.scrollLeft;
+}
+
+// Auto-refresh: fetch this page again in the background and swap in the new
+// table contents only when they differ. The page is never reloaded and the
+// scrolling container element is kept, so the reader's scroll position, the
+// checkboxes and any text selection outside the table stay as they were.
+const REFRESH_MS = 60 * 1000;
+const LIVE_REFRESH_MS = 15 * 1000;   // while a game is being played: the clock and down move fast
+let lastTableHtml = null;   // server HTML of the table, before local time conversion
+let refreshing = false;
+
+async function refreshScoreboard() {
+    if (refreshing || document.hidden) {
+        return;
+    }
+    refreshing = true;
+    try {
+        const response = await fetch(window.location.href, {
+            cache: 'no-store',
+            headers: {'X-Requested-With': 'fetch'}
+        });
+        if (!response.ok) {
+            return;
+        }
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const fresh = doc.getElementById('scoreboard');
+        if (!fresh) {
+            return;  // e.g. redirected to another page
+        }
+        const freshHtml = fresh.innerHTML;
+        if (freshHtml === lastTableHtml) {
+            return;
+        }
+
+        const container = document.querySelector('.scoreboard-table');
+        const table = document.getElementById('scoreboard');
+        const top = container.scrollTop;
+        const left = container.scrollLeft;
+        const pageX = window.scrollX;
+        const pageY = window.scrollY;
+
+        // Remember the first game row in view and where it sits on screen.
+        // Rows above it can change height (a game going final drops its
+        // kickoff line), which would otherwise shift what the reader sees.
+        // On small screens the page scrolls up and down rather than the box,
+        // and the name row is the pinned copy (theme.css).
+        const pinned = document.getElementById('pinned-head');
+        const pageScrolls = pinned.offsetHeight > 0;
+        const viewTop = pageScrolls
+            ? pinned.getBoundingClientRect().bottom
+            : container.getBoundingClientRect().top + table.tHead.offsetHeight;
+        let anchorId = null;
+        let anchorTop = 0;
+        for (const row of table.querySelectorAll('tr[data-bowl-id]')) {
+            const rect = row.getBoundingClientRect();
+            if (rect.bottom > viewTop) {
+                anchorId = row.dataset.bowlId;
+                anchorTop = rect.top;
+                break;
+            }
+        }
+
+        table.innerHTML = freshHtml;
+        lastTableHtml = freshHtml;
+        localizeGameTimes();
+        buildPinnedHead();
+
+        container.scrollTop = top;
+        container.scrollLeft = left;
+        window.scrollTo(pageX, pageY);
+        const anchor = anchorId && table.querySelector('tr[data-bowl-id="' + anchorId + '"]');
+        if (anchor) {
+            const shift = anchor.getBoundingClientRect().top - anchorTop;
+            if (pageScrolls) {
+                window.scrollBy(0, shift);
+            } else {
+                container.scrollTop += shift;
+            }
+        }
+    } catch (e) {
+        // Network hiccup: keep showing what we have and try again next time.
+    } finally {
+        refreshing = false;
+    }
+}
+
+// ---- Field view -----------------------------------------------------------
+// A pop-up picture of one live game: where the ball is, the line to gain and
+// the last play. It asks the server again every few seconds while it is open.
+const FIELD_REFRESH_MS = 5 * 1000;
+const LIVE_URL = {{ url_for('bowl.live_game', bowl_id=0)|tojson }};
+let fieldBowlId = null;
+let fieldTimer = null;
+let lastFieldJson = null;
+
+function esc(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, function (c) {
+        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+}
+
+// Black or white, whichever reads better on the given #rrggbb.
+function inkOn(color) {
+    const n = parseInt(color.slice(1), 16);
+    const light = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    return light > 0.6 ? '#111' : '#fff';
+}
+
+// The field is 120 x 53.3 yards: two 10-yard end zones around 100 yards of
+// play. Positions from the server are yards from the away team's goal line,
+// and the away team's end zone is drawn on the left.
+function fieldSvg(field, redZone) {
+    const H = 53.3;
+    const mid = H / 2;
+    const x = function (yards) { return 10 + yards; };
+    const awayColor = field.away.color || '#374151';
+    const homeColor = field.home.color || '#374151';
+    let s = '<svg viewBox="0 0 120 ' + H + '" role="img" aria-label="Football field">';
+    s += '<rect class="fv-grass" x="10" y="0" width="100" height="' + H + '"/>';
+    for (let i = 0; i < 10; i += 2) {
+        s += '<rect class="fv-stripe" x="' + (10 + i * 10) + '" y="0" width="10" height="' + H + '"/>';
+    }
+    s += '<rect x="0" y="0" width="10" height="' + H + '" fill="' + awayColor + '"/>';
+    s += '<rect x="110" y="0" width="10" height="' + H + '" fill="' + homeColor + '"/>';
+    s += '<text class="fv-end" fill="' + inkOn(awayColor) + '" transform="translate(5 ' + mid + ') rotate(-90)">' + esc(field.away.abbr) + '</text>';
+    s += '<text class="fv-end" fill="' + inkOn(homeColor) + '" transform="translate(115 ' + mid + ') rotate(90)">' + esc(field.home.abbr) + '</text>';
+    for (let y = 0; y <= 100; y += 5) {
+        s += '<line class="fv-line' + (y % 10 ? ' fv-minor' : '') + '" x1="' + x(y) + '" y1="0" x2="' + x(y) + '" y2="' + H + '"/>';
+    }
+    for (let y = 10; y <= 90; y += 10) {
+        const label = y <= 50 ? y : 100 - y;
+        s += '<text class="fv-num" x="' + x(y) + '" y="9.5">' + label + '</text>';
+        s += '<text class="fv-num" x="' + x(y) + '" y="' + (H - 6) + '">' + label + '</text>';
+    }
+    if (field.ball != null) {
+        const dir = field.away.has_ball ? 1 : (field.home.has_ball ? -1 : 0);
+        if (redZone && dir) {
+            s += '<rect class="fv-redzone" x="' + (dir > 0 ? 90 : 10) + '" y="0" width="20" height="' + H + '"/>';
+        }
+        if (field.first_down != null) {
+            const from = Math.min(field.ball, field.first_down);
+            const width = Math.abs(field.first_down - field.ball);
+            s += '<rect class="fv-togo" x="' + x(from) + '" y="0" width="' + width + '" height="' + H + '"/>';
+            s += '<line class="fv-first" x1="' + x(field.first_down) + '" y1="0" x2="' + x(field.first_down) + '" y2="' + H + '"/>';
+        }
+        s += '<line class="fv-scrimmage" x1="' + x(field.ball) + '" y1="0" x2="' + x(field.ball) + '" y2="' + H + '"/>';
+        for (let k = 1; k <= 3 && dir; k++) {
+            const tip = x(field.ball) + dir * (2.2 + k * 2.2);
+            s += '<path class="fv-arrow" style="opacity:' + (0.95 - k * 0.2) + '" d="M' + (tip - dir * 1.1) + ' ' + (mid - 1.8) +
+                 ' L' + tip + ' ' + mid + ' L' + (tip - dir * 1.1) + ' ' + (mid + 1.8) + '"/>';
+        }
+        s += '<ellipse class="fv-ball" cx="' + x(field.ball) + '" cy="' + mid + '" rx="1.9" ry="1.15"/>';
+    }
+    return s + '</svg>';
+}
+
+function fieldTeam(team, side) {
+    const ball = '<span class="has-ball" title="Has the ball">&#127944;</span>';
+    let pips = '';
+    if (team.timeouts != null) {
+        for (let i = 0; i < 3; i++) {
+            pips += '<i class="' + (i < team.timeouts ? 'on' : '') + '"></i>';
+        }
+        pips = '<span class="fv-timeouts" title="Timeouts left: ' + team.timeouts + '">' + pips + '</span>';
+    }
+    return '<div class="fv-team fv-' + side + '">' +
+        '<span class="fv-name">' + esc(team.name) + '</span>' +
+        '<span class="fv-score">' + (team.has_ball && side === 'home' ? ball + ' ' : '') + (team.score == null ? '' : esc(team.score)) +
+        (team.has_ball && side === 'away' ? ' ' + ball : '') + '</span>' + pips + '</div>';
+}
+
+function renderField(data) {
+    document.getElementById('field-title').textContent = data.name;
+    const field = data.field;
+    const live = data.status === 'in_progress';
+    const clock = live ? (data.clock || 'Live') : (data.status === 'final' ? 'Final' : '');
+    let html = '<div class="fv-scoreline">' +
+        fieldTeam(field ? field.away : data.opponent, 'away') +
+        '<div class="fv-clock">' + esc(clock) + '</div>' +
+        fieldTeam(field ? field.home : data.favored, 'home') + '</div>';
+    if (field) {
+        html += '<div class="fv-field">' + fieldSvg(field, data.red_zone) + '</div>';
+        if (data.down) {
+            html += '<p class="fv-down' + (data.red_zone ? ' is-red-zone' : '') + '">' + esc(data.down) +
+                (field.ball != null && field.first_down == null ? ' <span class="fv-goal">Goal to go</span>' : '') + '</p>';
+        }
+        if (field.drive) {
+            html += '<p class="fv-note"><b>This drive</b> ' + esc(field.drive) + '</p>';
+        }
+        if (field.last_play) {
+            html += '<p class="fv-note"><b>Last play</b> ' + esc(field.last_play) + '</p>';
+        }
+        if (field.ball != null) {
+            html += '<p class="fv-legend"><span class="fv-key fv-key-scrimmage"></span>Ball' +
+                (field.first_down != null ? ' <span class="fv-key fv-key-first"></span>First down' : '') + '</p>';
+        }
+    } else if (live) {
+        html += '<p class="fv-note">The play-by-play for this game isn\'t available right now.</p>';
+    } else if (data.status === 'final') {
+        html += '<p class="fv-note">This game is over.</p>';
+    }
+    document.getElementById('field-body').innerHTML = html;
+    if (!live) {
+        clearInterval(fieldTimer);   // nothing more will change
+    }
+}
+
+async function loadField() {
+    const id = fieldBowlId;
+    if (id === null || document.hidden) {
+        return;
+    }
+    try {
+        const response = await fetch(LIVE_URL.replace('/0.json', '/' + id + '.json'), {cache: 'no-store'});
+        if (!response.ok || id !== fieldBowlId) {
+            return;
+        }
+        const text = await response.text();
+        if (text !== lastFieldJson) {
+            lastFieldJson = text;
+            renderField(JSON.parse(text));
+        }
+    } catch (e) {
+        // Keep showing the last picture and try again next time.
+    }
+}
+
+function openField(id) {
+    const dialog = document.getElementById('field-dialog');
+    fieldBowlId = id;
+    lastFieldJson = null;
+    document.getElementById('field-title').textContent = '';
+    document.getElementById('field-body').innerHTML = '<p class="fv-note">Loading&hellip;</p>';
+    dialog.showModal();
+    loadField();
+    clearInterval(fieldTimer);
+    fieldTimer = setInterval(loadField, FIELD_REFRESH_MS);
+}
+
+function setUpFieldView() {
+    const dialog = document.getElementById('field-dialog');
+    if (!dialog.showModal) {
+        return;   // very old browser: the badge just does nothing
+    }
+    // The table's contents are replaced on every refresh, so listen on the table.
+    document.getElementById('scoreboard').addEventListener('click', function (event) {
+        const opener = event.target.closest('[data-field]');
+        if (opener) {
+            openField(opener.dataset.field);
+        }
+    });
+    document.getElementById('field-close').addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) {
+            dialog.close();   // a tap on the dimmed page around the box
+        }
+    });
+    dialog.addEventListener('close', function () {
+        clearInterval(fieldTimer);
+        fieldBowlId = null;
+    });
+    document.addEventListener('visibilitychange', loadField);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    setUpFieldView();
+    lastTableHtml = document.getElementById('scoreboard').innerHTML;
+    localizeGameTimes();
+    buildPinnedHead();
+    const box = document.querySelector('.scoreboard-table');
+    box.addEventListener('scroll', function () {
+        document.getElementById('pinned-head').scrollLeft = box.scrollLeft;
+    }, {passive: true});
+    window.addEventListener('resize', buildPinnedHead);
+    (function scheduleRefresh() {
+        const live = document.querySelector('#scoreboard tr.game-in_progress');
+        setTimeout(async function () {
+            await refreshScoreboard();
+            scheduleRefresh();
+        }, live ? LIVE_REFRESH_MS : REFRESH_MS);
+    })();
+    // Catch up right away when the tab comes back into view.
+    document.addEventListener('visibilitychange', refreshScoreboard);
+});
+</script>
+{% endblock %}

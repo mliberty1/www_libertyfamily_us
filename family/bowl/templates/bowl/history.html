@@ -1,0 +1,14 @@
+{% extends "bowl/base.html" %}
+
+{% block title %}History - Bowl Pool{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Past Results</h2>
+    <ul>
+        {% for past in seasons %}
+        <li><a href="{{ url_for('bowl.history_season', season=past) }}">{{ past }} Bowl Pool Results</a></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

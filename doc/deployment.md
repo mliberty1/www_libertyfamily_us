@@ -27,7 +27,7 @@ and run `sudo systemctl restart family` once.
 |----------------------------------|-----------------------------------------|
 | `/var/family/app/`               | `git clone` of this repo                |
 | `/var/family/venv/`              | Python venv                             |
-| `/var/family/data/`              | Database (never inside `app/`)          |
+| `/var/family/data/`              | Database and the score service lock     |
 | `/var/family/log/`               | `deploy.log`                            |
 | `/var/family/env`                | Environment file, `root:family` 0640    |
 | `/var/family/.requirements-hash` | Stamp so pip runs only on a change      |

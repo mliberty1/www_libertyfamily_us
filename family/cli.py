@@ -105,9 +105,27 @@ def import_people(rows, source, group=None, log=click.echo):
     return counts
 
 
+SQLITE_MAGIC = b'SQLite format 3\x00'
+
+
+def _open_backup(path):
+    """Open an old site's backup: a SQLite file, or the SQL dump that the
+    bowl pool's backup page produces."""
+    with open(path, 'rb') as f:
+        if f.read(len(SQLITE_MAGIC)) == SQLITE_MAGIC:
+            return sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    connection = sqlite3.connect(':memory:')
+    with open(path, encoding='utf-8') as f:
+        connection.executescript(f.read())
+    return connection
+
+
 def read_backup(path, query):
-    """Rows of a read-only query against an old site's SQLite backup."""
-    connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    """Rows of a read-only query against an old site's backup."""
+    try:
+        connection = _open_backup(path)
+    except (sqlite3.Error, UnicodeDecodeError) as ex:
+        raise click.ClickException(f'could not read {path}: {ex}')
     connection.row_factory = sqlite3.Row
     try:
         return [dict(row) for row in connection.execute(query)]
@@ -132,14 +150,18 @@ def import_cookbook(database):
     _report(import_people(rows, 'cookbook', group))
 
 
+def import_bowl_people(database, year):
+    rows = read_backup(database, '''
+        SELECT name, nickname, email, invite_token AS token, is_active AS is_member
+        FROM participants ORDER BY id''')
+    group = Group.ensure(f'Bowl pool {year}', 'bowl', year)
+    return import_people(rows, 'bowl', group)
+
+
 @users_cli.command('import-bowl')
 @click.argument('database', type=click.Path(exists=True, dir_okay=False))
 @click.option('--year', type=int, required=True,
               help='Season the active participants are in, e.g. 2026.')
 def import_bowl(database, year):
     """Import people from a bowl_pool backup."""
-    rows = read_backup(database, '''
-        SELECT name, nickname, email, invite_token AS token, is_active AS is_member
-        FROM participants ORDER BY id''')
-    group = Group.ensure(f'Bowl pool {year}', 'bowl', year)
-    _report(import_people(rows, 'bowl', group))
+    _report(import_bowl_people(database, year))

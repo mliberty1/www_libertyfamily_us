@@ -3,7 +3,7 @@
 The Liberty family website: one Flask application with shared user
 management and one blueprint per sub-application.
 
-The cookbook lives here. The bowl pool, game scores, and gift exchanges
+The cookbook and the bowl pool live here. Game scores and gift exchanges
 follow in stages; see [the plan](doc/plans/consolidation.md).
 
 This repo is public. Family names, email addresses, and exchange history
@@ -34,10 +34,12 @@ node tests/js/test_scaler.js
 | `family/cli.py`     | `flask users ...` commands and importers          |
 | `family/core.py`    | Landing page, `/healthz`, `/webhook/update`       |
 | `family/cookbook/`  | The cookbook: recipes, search, history, PDF       |
+| `family/bowl/`      | The bowl pool: picks, scoreboard, live scores     |
+| `tools/`            | `fetch_bowl_odds.py` builds a season's games file |
 | `migrations/`       | Alembic schema migrations                         |
 | `wsgi.py`           | gunicorn entry point (`wsgi:app`)                 |
 | `deploy/`           | systemd unit and start script for edge            |
-| `doc/`              | Users, cookbook, deployment, consolidation plan   |
+| `doc/`              | Users, cookbook, bowl pool, deployment, the plan  |
 | `tests/`            | pytest suite                                      |
 
 After changing a model, generate a migration and review it:

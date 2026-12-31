@@ -9,7 +9,7 @@ own, and the old sites keep running until their redirect flips.
 | 0     | Baseline site and push-to-deploy                  | Done    |
 | 1     | Users, login, groups, email, admin                | Done    |
 | 2     | Cookbook moves to `/cookbook`                     | Done    |
-| 3     | Bowl pool moves to `/bowl`, gains seasons         | Planned |
+| 3     | Bowl pool moves to `/bowl`, gains seasons         | Done    |
 | 4     | Game scores at `/games` (Oh Hell, Hearts, others) | Planned |
 | 5     | Gift exchanges at `/exchange`                     | Planned |
 | 6     | Retire the old sites and repos                    | Planned |
@@ -94,12 +94,16 @@ The cutover steps are in [cookbook](../cookbook.md).
 
 ## Stage 3: bowl pool
 
-After the current pool is final. Port `bowl_pool` as the `bowl`
-blueprint and add a season to bowls, picks, and rounds, so past years
-are stored results and not hand-written pages. Participation becomes
-membership of that year's group. The score updater moves out of the web
-process into its own systemd unit, which lifts the one-worker limit.
-`bowl.libertyfamily.us/*` then redirects.
+Port `bowl_pool` as the `bowl` blueprint and add a season to bowls,
+picks, and rounds, so past years are stored results and not hand-written
+pages. Participation becomes membership of that year's group. The score
+updater stays in the web process, but only the one worker holding a file
+lock runs it, and live details go to the database; that lifts the
+one-worker limit without a second systemd unit.
+
+The code is deployed and the 2026 season can be imported and re-imported.
+The redirect of `bowl.libertyfamily.us/*` waits until Matt chooses to cut
+over; the steps are in [bowl](../bowl.md).
 
 ## Stage 4: game scores
 

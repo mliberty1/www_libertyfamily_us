@@ -13,7 +13,7 @@ class SubApp:
 APPS = (
     SubApp('cookbook', 'Family Cookbook', '/cookbook/',
            'Family recipes, with history and a printable book.'),
-    SubApp('bowl', 'Bowl Pool', 'https://bowl.libertyfamily.us/',
+    SubApp('bowl', 'Bowl Pool', '/bowl/',
            'Pick the college bowl games against the spread.'),
     SubApp('games', 'Game Scores', 'https://mliberty1.github.io/oh_hell/',
            'Oh Hell scorecard. A shared score history is coming.'),
