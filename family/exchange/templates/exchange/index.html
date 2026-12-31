@@ -5,6 +5,7 @@
 {% if current_user.is_admin %}
 <nav class="subnav"><a href="{{ url_for('exchange.admin_index') }}">Set up and draw</a></nav>
 {% endif %}
+{% if signups %}{% include "exchange/_signup.html" %}{% endif %}
 {% if assignments %}
 {% include "exchange/_mine.html" %}
 {% elif not circles %}

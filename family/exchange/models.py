@@ -1,5 +1,5 @@
 """Gift exchanges: circles of people, their exchanges, and who has whom."""
-from ..models import Group, db
+from ..models import STATUS_IN, STATUS_INVITED, STATUS_OUT, Group, db
 
 APP_KEY = 'exchange'
 SETUP, DRAFT, PUBLISHED = 'setup', 'draft', 'published'
@@ -92,6 +92,24 @@ class ExchangeYear(db.Model):
             return self.group.members()
         return sorted((a.giver for a in self.assignments), key=lambda user: user.name)
 
+    def answers(self):
+        """{'in': [...], 'out': [...], 'invited': [...]} of active people, by name."""
+        result = {STATUS_IN: [], STATUS_OUT: [], STATUS_INVITED: []}
+        if self.group is not None:
+            for entry in sorted(self.group.memberships, key=lambda m: m.user.name):
+                if entry.user.is_active:
+                    result[entry.status].append(entry.user)
+        return result
+
+    def limits_short(self):
+        """'$60 limit, 4 items at most' for emails; '' when nothing is set."""
+        parts = []
+        if self.dollar_limit:
+            parts.append(f'${self.dollar_limit} limit')
+        if self.item_limit:
+            parts.append(f'{self.item_limit} item{"" if self.item_limit == 1 else "s"} at most')
+        return ', '.join(parts)
+
     def pairs(self):
         """{giver_id: receiver_id}"""
         return {a.giver_id: a.receiver_id for a in self.assignments}
@@ -106,6 +124,7 @@ class ExchangeYear(db.Model):
         if self.group is None:
             self.group = Group.ensure(self.title, APP_KEY, self.year)
             self.group.self_service = True
+            self.group.invite_only = True
         return self.group
 
 

@@ -10,6 +10,16 @@
    keep a person from getting their spouse. Set it on each person's page.</p>
 {% endif %}
 
+<p class="subnav">
+    {% for kind, email in emails.items() %}
+    <a href="{{ url_for('exchange.admin_email', circle_id=circle.id, year=year, kind=kind) }}">Email: {{ email.label | lower }}</a>
+    {% endfor %}
+</p>
+
+{% if waiting %}
+<p class="flash">Still to answer: {{ waiting | join(', ') }}. Anyone who has not answered is left out of the draw.</p>
+{% endif %}
+
 {% set unpublished = entries | rejectattr('is_published') | list %}
 {% if unpublished %}
 <form method="post" action="{{ url_for('exchange.admin_draw', circle_id=circle.id, year=year) }}"
@@ -45,9 +55,13 @@
 </form>
 
 {% set people = entry.participants() %}
-<p>{{ people | length }} taking part{% if people %}: {% for user in people %}{{ names[user.id] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.
-   {% if entry.group %}<a href="{{ url_for('admin.group_detail', group_id=entry.group.id) }}">Change who is in</a>
-   {% if entry.group.self_service %}<span class="hint">People can also opt in or out on the front page until you publish.</span>{% endif %}
+{% set answers = entry.answers() %}
+<p><strong>In ({{ people | length }})</strong>{% if people %}: {% for user in people %}{{ names[user.id] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.
+   {% if entry.group %}
+   <br><strong>Out ({{ answers['out'] | length }})</strong>{% if answers['out'] %}: {% for user in answers['out'] %}{{ names[user.id] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.
+   <br><strong>No answer yet ({{ answers['invited'] | length }})</strong>{% if answers['invited'] %}: {% for user in answers['invited'] %}{{ names[user.id] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.
+   <br><a href="{{ url_for('admin.group_detail', group_id=entry.group.id) }}">Change who is invited, or answer for someone</a>
+   {% if entry.group.self_service %}<span class="hint">Invited people answer at the top of their front page until you publish.</span>{% endif %}
    {% endif %}</p>
 
 {% set pairs = entry.pairs() %}

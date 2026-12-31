@@ -9,7 +9,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect,
                    render_template, request, url_for)
 
 from .apps import APPS
-from .auth import login_required
+from .auth import login_required, safe_next
 from .exchange import home_summary
 from .models import STATUSES, Group, db
 
@@ -21,13 +21,15 @@ SHUTDOWN_DELAY_S = 1.0
 
 @bp.route('/')
 def index():
-    groups = []
+    groups, exchange = [], None
     if g.user:
+        exchange = home_summary(g.user)
         mine = {m.group_id: m.status for m in g.user.memberships}
         for group in Group.query.order_by(Group.year.desc(), Group.name):
-            if group.self_service or group.id in mine:
+            # Gift exchange sign-ups have their own card at the top of the page.
+            if group.id not in exchange['group_ids'] and (
+                    group.may_answer(g.user) or group.id in mine):
                 groups.append((group, mine.get(group.id)))
-    exchange = home_summary(g.user) if g.user else None
     return render_template('index.html', apps=APPS, groups=groups, exchange=exchange)
 
 
@@ -37,12 +39,12 @@ def set_membership(group_id):
     """Opt yourself in or out of a self-service group."""
     group = db.get_or_404(Group, group_id)
     status = request.form.get('status')
-    if not group.self_service or status not in STATUSES:
+    if not group.may_answer(g.user) or status not in STATUSES:
         abort(400)
     group.set_status(g.user, status)
     db.session.commit()
     flash(f'You are {status} for {group.name}.', 'success')
-    return redirect(url_for('core.index'))
+    return redirect(safe_next(request.form.get('next')) or url_for('core.index'))
 
 
 @bp.route('/healthz')

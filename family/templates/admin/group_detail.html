@@ -10,13 +10,14 @@
 
     <h2>Members</h2>
     <table>
-        <tr><th>Person</th><th>In</th><th>Out</th><th>Not answered</th></tr>
+        <tr><th>Person</th><th>In</th><th>Out</th><th>Invited, no answer</th><th>Not invited</th></tr>
         {% for person, status in people %}
         <tr>
             <td>{{ person.name }}</td>
             <td><input type="radio" name="member-{{ person.id }}" value="in" aria-label="{{ person.name }} in" {{ 'checked' if status == 'in' }}></td>
             <td><input type="radio" name="member-{{ person.id }}" value="out" aria-label="{{ person.name }} out" {{ 'checked' if status == 'out' }}></td>
-            <td><input type="radio" name="member-{{ person.id }}" value="" aria-label="{{ person.name }} not answered" {{ 'checked' if not status }}></td>
+            <td><input type="radio" name="member-{{ person.id }}" value="invited" aria-label="{{ person.name }} invited" {{ 'checked' if status == 'invited' }}></td>
+            <td><input type="radio" name="member-{{ person.id }}" value="" aria-label="{{ person.name }} not invited" {{ 'checked' if not status }}></td>
         </tr>
         {% endfor %}
     </table>

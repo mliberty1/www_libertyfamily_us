@@ -1,0 +1,28 @@
+{# Open sign-ups for the signed-in person: one In/Out answer per exchange. #}
+<div class="gives">
+    {% for year, group in signups | groupby('0.year') %}
+    <section class="give signup">
+        <p class="give-who">Are you in for {{ year }}?</p>
+        {% for entry, status in group %}
+        <form method="post" class="signup-row" action="{{ url_for('core.set_membership', group_id=entry.group_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div class="signup-what">
+                <strong>{{ entry.exchange.title }}</strong>
+                {% if entry.limits_short() %}<span class="hint">{{ entry.limits_short() }}</span>{% endif %}
+            </div>
+            <div class="signup-answer">
+                {% if status == 'in' %}<span class="pill in">You are in</span>
+                {% elif status == 'out' %}<span class="pill out">You are out</span>
+                {% else %}<span class="pill">Please answer</span>{% endif %}
+                <button name="status" value="in" class="{{ 'quiet' if status == 'in' }}"
+                        {{ 'disabled' if status == 'in' }}>In</button>
+                <button name="status" value="out" class="quiet"
+                        {{ 'disabled' if status == 'out' }}>Out</button>
+            </div>
+        </form>
+        {% endfor %}
+        <p class="hint">You can change your answer until the names are drawn.</p>
+    </section>
+    {% endfor %}
+</div>

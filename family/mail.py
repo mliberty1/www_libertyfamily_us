@@ -17,13 +17,15 @@ class MailError(Exception):
     pass
 
 
-def render(text, user):
-    """Fill in {{ display_name }}, {{ name }}, and {{ login_url }}."""
+def render(text, user, extra=None):
+    """Fill in {{ display_name }}, {{ name }}, {{ login_url }}, and any extra
+    values the caller supplies for this person."""
     try:
         return _templates.from_string(text).render(
             display_name=user.display_name,
             name=user.name,
             login_url=login_url(user.login_token()),
+            **(extra or {}),
         )
     except TemplateError as ex:
         raise MailError(f'template error: {ex}') from ex
@@ -50,25 +52,28 @@ def _post(to_address, subject, body):
         raise MailError(f'Mailgun returned {response.status_code}: {response.text[:200]}')
 
 
-def send_to_users(users, subject_template, body_template):
+def send_to_users(users, subject_template, body_template, extra=None):
     """Send one personalised message per person and log each result.
 
+    extra: optional function giving a person's own template values.
     Returns (sent, failures) where failures is a list of (user, reason).
     Raises MailError before sending anything if the templates are bad.
     """
     users = list(users)
+    values = {user.id: extra(user) if extra else None for user in users}
     for user in users[:1]:
-        render(subject_template, user)
-        render(body_template, user)
+        render(subject_template, user, values[user.id])
+        render(body_template, user, values[user.id])
 
     sent, failures = 0, []
     for user in users:
         if not user.email:
             failures.append((user, 'no email address'))
             continue
-        subject = render(subject_template, user)
+        subject = render(subject_template, user, values[user.id])
         try:
-            _post(f'{user.name} <{user.email}>', subject, render(body_template, user))
+            _post(f'{user.name} <{user.email}>', subject,
+                  render(body_template, user, values[user.id]))
         except MailError as ex:
             failures.append((user, str(ex)))
             ok, detail = False, str(ex)

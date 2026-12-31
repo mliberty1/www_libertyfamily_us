@@ -35,14 +35,30 @@ All of this is under Admin, Gift exchanges.
 1. Once only: add the circle and its exchanges with their limits, and
    enter earlier years (below). Give every couple a household on the
    People pages; the draw uses households to keep spouses apart.
-2. Press "Set up this year". Each exchange gets a group named like
-   "Circle Gifts 2027", filled with last time's givers. People can opt in
-   or out on the front page, and "Change who is in" edits the list.
-3. Press "Draw names". The page shows the result, which nobody else can
-   see, and says if any couple has both people of another couple. Draw
-   again as often as you like.
-4. Press Publish for each exchange. People now see their cards, and
-   opting in or out is closed. "Take back" hides an exchange again.
+2. Press "Set up this year". Each exchange gets a sign-up list named
+   like "Circle Gifts 2027" with last time's givers invited.
+3. Open "Change who is invited" for each exchange and set who is
+   invited. Only invited people can sign up; leave anyone who has already
+   said no as "Not invited". You can also answer In or Out for someone.
+4. Send "Email: invitation". Each invited person gets their own login
+   link and the list of exchanges they are asked about, with the limits.
+   At the top of their front page they see "Are you in for 2027?" with an
+   In and an Out button per exchange.
+5. Watch the year page: it lists who is in, who is out, and who has not
+   answered. "Email: reminder" goes only to those who have not answered.
+6. Press "Draw names". Only people who are In are drawn; anyone who has
+   not answered is left out. The page shows the result, which nobody else
+   can see, and says if any couple has both people of another couple.
+   Draw again as often as you like.
+7. Press Publish for each exchange. People now see their cards, and
+   signing up is closed. "Take back" hides an exchange again.
+8. Send "Email: results". Each giver gets who they have, with the
+   limits, and their login link.
+
+Every email is shown before it is sent, with a preview for one person,
+and the text can be edited. `{{ exchanges }}` and `{{ assignments }}` are
+filled in per person. People who share an email address each get their
+own message with their own link, addressed by name.
 
 Names can also be set by hand in the "Who has whom" table, for a
 correction or a swap. A year that is entered already, such as a fixed

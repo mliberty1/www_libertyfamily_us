@@ -12,7 +12,8 @@ from datetime import date
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from ..auth import admin_required, login_required
-from ..models import STATUS_IN, Membership, User, db, short_names
+from .. import mail
+from ..models import STATUS_IN, STATUS_INVITED, STATUS_OUT, Membership, User, db, short_names
 from ..validate import clean_text
 from .draw import Draw, DrawError
 from .models import DRAFT, PUBLISHED, SETUP, Assignment, Circle, Exchange, ExchangeYear
@@ -36,7 +37,7 @@ def my_assignments(user, year=None):
 
 def my_circles(user):
     """Circles the user may look at: all for an admin, else those they have
-    given or received in, or are signed up for."""
+    given or received in, or are invited to and have not declined."""
     circles = Circle.query.order_by(Circle.name).all()
     if user.is_admin:
         return circles
@@ -45,15 +46,25 @@ def my_circles(user):
                                                 Assignment.receiver_id == user.id))}
     involved |= {row[0] for row in db.session.query(Exchange.circle_id).join(ExchangeYear)
                  .join(Membership, Membership.group_id == ExchangeYear.group_id)
-                 .filter(Membership.user_id == user.id, Membership.status == STATUS_IN)}
+                 .filter(Membership.user_id == user.id, Membership.status != STATUS_OUT)}
     return [circle for circle in circles if circle.id in involved]
 
 
+def my_signups(user):
+    """Exchanges still open for the user to answer, as [(ExchangeYear, status)]."""
+    rows = (db.session.query(ExchangeYear, Membership.status).join(Exchange)
+            .join(Membership, Membership.group_id == ExchangeYear.group_id)
+            .filter(Membership.user_id == user.id, ExchangeYear.status != PUBLISHED)
+            .order_by(ExchangeYear.year, Exchange.circle_id, Exchange.id).all())
+    return [(entry, status) for entry, status in rows if entry.group.self_service]
+
+
 def home_summary(user):
-    """For the site's front page: this year's assignments, and whether the
-    user has anything to look at under Gift Exchanges."""
+    """For the site's front page: this year's assignments and any open sign-ups."""
+    group_ids = {row[0] for row in db.session.query(ExchangeYear.group_id)
+                 .filter(ExchangeYear.group_id.isnot(None))}
     return {'year': this_year(), 'assignments': my_assignments(user),
-            'has_circles': bool(my_circles(user))}
+            'signups': my_signups(user), 'group_ids': group_ids}
 
 
 @bp.route('/')
@@ -66,6 +77,7 @@ def index():
                if entry is None or not entry.is_published]
     return render_template('exchange/index.html', year=year, circles=circles,
                            assignments=my_assignments(g.user, year),
+                           signups=my_signups(g.user),
                            nothing_drawn=bool(circles) and len(waiting) == sum(
                                len(circle.exchanges) for circle in circles))
 
@@ -183,9 +195,10 @@ def admin_setup(circle_id):
             db.session.flush()
             earlier = [e for e in exchange.years if e.year < year and e.assignments]
             if earlier and not group.memberships:
+                # Last time's givers are invited; each answers for themselves.
                 for user in earlier[-1].participants():
                     if user.is_active:
-                        group.set_status(user, STATUS_IN)
+                        group.set_status(user, STATUS_INVITED)
     db.session.commit()
     return redirect(url_for('exchange.admin_year', circle_id=circle.id, year=year))
 
@@ -203,10 +216,13 @@ def admin_year(circle_id, year):
     if any(entry.assignments for entry in entries):
         draw, assignment = _draw_for(circle, year, entries, only_unpublished=False)
         check = {'covered': draw.couples_covered(assignment), 'homes': _home_names(entries)}
+    waiting = sorted({names[user.id] for entry in entries if not entry.is_published
+                      for user in entry.answers()[STATUS_INVITED]})
     no_home = sorted({names[user.id] for entry in entries for user in entry.participants()
                       if user.household_id is None})
     return render_template('exchange/admin_year.html', circle=circle, year=year, entries=entries,
                            everyone=everyone, names=names, check=check, no_home=no_home,
+                           waiting=waiting, emails=EMAILS,
                            SETUP=SETUP, DRAFT=DRAFT, PUBLISHED=PUBLISHED)
 
 
@@ -326,6 +342,133 @@ def admin_year_save(year_id):
         flash(f'Not saved: {ex}.', 'error')
     return redirect(url_for('exchange.admin_year', circle_id=entry.exchange.circle_id,
                             year=entry.year))
+
+
+# --- Admin: email the invitation and the results --------------------------------------------
+
+EMAILS = {
+    'invite': {
+        'label': 'Invitation, to everyone invited',
+        'subject': '{{ circle }} {{ year }} gift exchange: are you in?',
+        'body': """Hello {{ display_name }},
+
+It is time to sign up for the {{ year }} {{ circle }} exchange. Please say whether \
+you are in or out for each of these:
+
+{{ exchanges }}
+
+Use your personal link, then choose In or Out at the top of the page:
+
+{{ login_url }}
+
+Keep the link to yourself; it signs you in without a password.
+
+Matt""",
+    },
+    'remind': {
+        'label': 'Reminder, to those who have not answered',
+        'subject': 'Reminder: {{ circle }} {{ year }} gift exchange',
+        'body': """Hello {{ display_name }},
+
+We still need your answer for the {{ year }} {{ circle }} exchange:
+
+{{ exchanges }}
+
+Use your personal link, then choose In or Out at the top of the page:
+
+{{ login_url }}
+
+Matt""",
+    },
+    'results': {
+        'label': 'Results, to everyone who has someone',
+        'subject': '{{ circle }} {{ year }} gift exchange: who you have',
+        'body': """Hello {{ display_name }},
+
+The names for {{ year }} are drawn.
+
+{{ assignments }}
+
+You can see this any time on the family site with your personal link:
+
+{{ login_url }}
+
+Matt""",
+    },
+}
+
+
+def _email_audience(kind, entries):
+    """The active people an exchange email goes to, by name."""
+    people = set()
+    for entry in entries:
+        answers = entry.answers()
+        if kind == 'invite':
+            people.update(answers[STATUS_INVITED] + answers[STATUS_IN])
+        elif kind == 'remind':
+            people.update(answers[STATUS_INVITED])
+        elif kind == 'results' and entry.is_published:
+            people.update(a.giver for a in entry.assignments if a.giver.is_active)
+    return sorted(people, key=lambda user: user.name)
+
+
+def _email_values(user, circle, year, entries):
+    """What an exchange email can say to one person."""
+    asked = [entry for entry in entries if entry.group and not entry.is_published
+             and entry.group.status_of(user) is not None]
+    names = short_names(a.receiver for a in my_assignments(user, year))
+    has = [f'{a.exchange_year.exchange.name}: you have {names[a.receiver_id]}'
+           + (f' ({a.exchange_year.limits_short()})' if a.exchange_year.limits_short() else '')
+           for a in my_assignments(user, year) if a.exchange_year in entries]
+    return {
+        'circle': circle.name, 'year': year,
+        'exchanges': '\n'.join(
+            f'- {entry.exchange.name}'
+            + (f' ({entry.limits_short()})' if entry.limits_short() else '') for entry in asked),
+        'assignments': '\n'.join(has),
+    }
+
+
+@bp.route('/admin/circles/<int:circle_id>/<int:year>/email', methods=['GET', 'POST'])
+@admin_required
+def admin_email(circle_id, year):
+    circle = db.get_or_404(Circle, circle_id)
+    entries = _circle_year(circle, year)
+    kind = request.values.get('kind')
+    if not entries or kind not in EMAILS:
+        abort(404)
+    people = _email_audience(kind, entries)
+    back = url_for('exchange.admin_year', circle_id=circle.id, year=year)
+    if request.method == 'POST':
+        subject = (request.form.get('subject') or '').strip()
+        body = (request.form.get('body') or '').strip()
+        try:
+            if not subject or not body:
+                raise ValueError('a subject and a message are required')
+            if not people:
+                raise ValueError('there is nobody to send to')
+            sent, failures = mail.send_to_users(
+                people, subject, body, lambda user: _email_values(user, circle, year, entries))
+        except (ValueError, mail.MailError) as ex:
+            db.session.rollback()
+            flash(f'Nothing sent: {ex}.', 'error')
+        else:
+            if sent:
+                flash(f'Sent {sent} email(s).', 'success')
+            for person, reason in failures:
+                flash(f'Not sent to {person.name}: {reason}', 'error')
+            return redirect(back)
+    preview = None
+    if people:
+        values = _email_values(people[0], circle, year, entries)
+        try:
+            preview = (people[0], mail.render(request.form.get('body') or EMAILS[kind]['body'],
+                                              people[0], values))
+        except mail.MailError:
+            preview = None
+    return render_template('exchange/admin_email.html', circle=circle, year=year, kind=kind,
+                           email=EMAILS[kind], people=people, preview=preview, back=back,
+                           form=request.form)
 
 
 # --- Admin: paste earlier years from the spreadsheet -------------------------------------

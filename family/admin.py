@@ -10,15 +10,15 @@ from flask import (Blueprint, abort, after_this_request, current_app, flash, g,
 from . import mail
 from .apps import APP_BY_KEY, APPS
 from .auth import admin_required, login_url
-from .models import STATUSES, EmailLog, Group, Household, User, db
+from .models import STATUS_INVITED, STATUSES, EmailLog, Group, Household, User, db
 from .validate import clean_email, clean_text
 
 bp = Blueprint('admin', __name__, url_prefix='/admin')
 
-DEFAULT_SUBJECT = 'Your Liberty Family login link'
+DEFAULT_SUBJECT = 'Your family site login link'
 DEFAULT_BODY = """Hello {{ display_name }},
 
-Here is your personal link to the Liberty Family site:
+Here is your personal link to the family site:
 
 {{ login_url }}
 
@@ -152,6 +152,7 @@ def _apply_group_form(group):
     group.app = app_key
     group.year = int(year_text) if year_text else None
     group.self_service = bool(request.form.get('self_service'))
+    group.invite_only = bool(request.form.get('invite_only'))
 
 
 @bp.route('/groups', methods=['GET', 'POST'])
@@ -192,7 +193,8 @@ def group_detail(group_id):
             for person in people:
                 status = request.form.get(f'member-{person.id}')
                 if status is not None:
-                    group.set_status(person, status if status in STATUSES else None)
+                    group.set_status(person, status if status in STATUSES + (STATUS_INVITED,)
+                                     else None)
             db.session.commit()
             flash('Saved.', 'success')
             return redirect(url_for('admin.group_detail', group_id=group.id))

@@ -10,3 +10,5 @@
     <input name="year" inputmode="numeric" maxlength="4" value="{{ v.get('year', (group.year or '') if group else '') }}"></label>
 <label class="check"><input type="checkbox" name="self_service" value="1"
     {{ 'checked' if (group and group.self_service) }}> People can opt in or out themselves</label>
+<label class="check"><input type="checkbox" name="invite_only" value="1"
+    {{ 'checked' if (group and group.invite_only) }}> Only people invited below can answer</label>

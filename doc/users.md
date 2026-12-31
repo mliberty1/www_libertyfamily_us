@@ -16,9 +16,11 @@ One list of people serves every sub-application.
   exchange draw keeps household members apart.
 - **Group** (`groups`): a set of people for one sub-application and,
   optionally, one year, such as "Bowl pool 2026". Each person is `in`,
-  `out` (an explicit opt-out), or not answered. With self-service on,
-  people switch themselves in or out from the landing page; otherwise
-  only an admin can.
+  `out` (an explicit opt-out), `invited` (asked, no answer yet), or not
+  on the list. With self-service on, people switch themselves in or out
+  from the landing page; otherwise only an admin can. With invite-only
+  on as well, only people an admin has put on the list can answer; the
+  gift exchange sign-ups work this way.
 - **Email log** (`email_log`): one row per message with the result. The
   admin home page shows the latest.
 

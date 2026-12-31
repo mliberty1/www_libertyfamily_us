@@ -180,9 +180,12 @@ def test_setup_copies_limits_and_last_years_givers(client, family, admin):
     gifts, stockings = family['gifts'].year(YEAR), family['stockings'].year(YEAR)
     assert (gifts.status, gifts.dollar_limit, gifts.item_limit, gifts.note) == (
         SETUP, 60, 4, 'Cards are welcome.')
-    assert gifts.group.name == f'Maple Gifts {YEAR}' and gifts.group.self_service
+    assert gifts.group.name == f'Maple Gifts {YEAR}'
+    assert gifts.group.self_service and gifts.group.invite_only
     assert (gifts.group.app, gifts.group.year) == ('exchange', YEAR)
-    assert [u.nickname for u in gifts.participants()] == ['Ann', 'Art', 'Bea', 'Bob', 'Cat']
+    # Last time's active givers are invited, and nobody is in until they say so.
+    assert gifts.participants() == []
+    assert [u.nickname for u in gifts.answers()['invited']] == ['Ann', 'Art', 'Bea', 'Bob', 'Cat']
     assert stockings.participants() == []                  # no earlier year to copy
     # A year entered ahead of time (a fixed rotation) is left as it is.
     ahead = add_year(family['gifts'], YEAR + 1, NAMES[:4], family)
@@ -469,3 +472,182 @@ def test_bad_files_change_nothing(client, family, admin):
         assert ExchangeYear.query.count() == 0 and Circle.query.count() == 1
     assert b'choose a file' in client.post('/exchange/admin/import-file',
                                            follow_redirects=True).data
+
+
+# --- Signing up, and the emails ---------------------------------------------------------------
+
+@pytest.fixture
+def open_year(client, family, admin):
+    """A year set up with Ann, Art, and Bea invited to gifts; Ann and Art to stockings."""
+    client.post(f'/exchange/admin/circles/{family["circle"].id}/setup', data={'year': YEAR})
+    gifts, stockings = family['gifts'].year(YEAR), family['stockings'].year(YEAR)
+    for entry, names in ((gifts, ['Ann', 'Art', 'Bea']), (stockings, ['Ann', 'Art'])):
+        for name in names:
+            entry.group.set_status(family[name], 'invited')
+    db.session.commit()
+    return gifts, stockings
+
+
+def answer(client, entry, status, **extra):
+    return client.post(f'/groups/{entry.group_id}/membership', data=dict(status=status, **extra))
+
+
+def test_invited_people_answer_at_the_top_of_the_front_page(client, family, open_year, sign_in):
+    gifts, stockings = open_year
+    sign_in(family['Ann'])
+    page = client.get('/').get_data(as_text=True)
+    assert f'Are you in for {YEAR}?' in page and page.count('Please answer') == 2
+    assert 'Maple Gifts' in page and '$60 limit, 4 items at most' in page
+    assert 'Maple Stockings' in page and '$40 limit, 6 items at most' in page
+    assert 'Your sign-ups' not in page                  # not repeated in the general table
+    assert page.index('Are you in for') < page.index('Family Cookbook')
+
+    assert answer(client, gifts, 'in').headers['Location'] == '/'
+    response = answer(client, stockings, 'out', next='/exchange/')
+    assert response.headers['Location'] == '/exchange/'
+    assert answer(client, stockings, 'out', next='//evil.example').headers['Location'] == '/'
+    page = client.get('/exchange/').get_data(as_text=True)
+    assert 'You are in' in page and 'You are out' in page and 'Please answer' not in page
+    assert gifts.participants() == [family['Ann']]
+    assert [u.nickname for u in stockings.answers()['out']] == ['Ann']
+    answer(client, stockings, 'in')                     # a change of mind
+    assert stockings.participants() == [family['Ann']]
+    assert answer(client, gifts, 'invited').status_code == 400
+
+
+def test_only_invited_people_can_sign_up(client, family, open_year, sign_in):
+    gifts, stockings = open_year
+    sign_in(family['Bea'])                              # gifts only
+    page = client.get('/').get_data(as_text=True)
+    assert 'Maple Gifts' in page and 'Maple Stockings' not in page
+    assert answer(client, stockings, 'in').status_code == 400
+    sign_in(family['Dee'])                              # not invited at all
+    page = client.get('/').get_data(as_text=True)
+    assert 'Are you in' not in page and 'Maple' not in page
+    assert answer(client, gifts, 'in').status_code == 400
+    assert gifts.participants() == [] and gifts.group.status_of(family['Dee']) is None
+
+
+def test_sign_up_closes_when_published(client, family, open_year, sign_in, admin):
+    gifts, _ = open_year
+    for name in ('Ann', 'Bea'):
+        gifts.group.set_status(family[name], 'in')
+    gifts.set_pairs({family['Ann'].id: family['Bea'].id, family['Bea'].id: family['Ann'].id})
+    db.session.commit()
+    client.post(f'/exchange/admin/years/{gifts.id}', data={'action': 'publish'})
+    sign_in(family['Ann'])
+    page = client.get('/').get_data(as_text=True)
+    assert 'You have <strong>Bea</strong>' in page
+    assert f'Are you in for {YEAR}?' in page and 'Maple Stockings' in page   # still open
+    assert page.count('signup-row') == 1
+    assert answer(client, gifts, 'out').status_code == 400
+    assert gifts.group.status_of(family['Ann']) == 'in'
+
+
+def test_year_page_shows_who_has_answered(client, family, open_year):
+    gifts, _ = open_year
+    gifts.group.set_status(family['Ann'], 'in')
+    gifts.group.set_status(family['Art'], 'out')
+    db.session.commit()
+    page = client.get(f'/exchange/admin/circles/{family["circle"].id}/{YEAR}').get_data(as_text=True)
+    assert '<strong>In (1)</strong>: Ann.' in page and '<strong>Out (1)</strong>: Art.' in page
+    assert '<strong>No answer yet (1)</strong>: Bea.' in page
+    assert 'Still to answer: Ann, Art, Bea.' in page    # Ann and Art for stockings
+
+
+def test_admin_invites_on_the_group_page(client, family, open_year):
+    gifts, _ = open_year
+    page = client.get(f'/admin/groups/{gifts.group_id}').get_data(as_text=True)
+    assert 'Invited, no answer' in page and 'Only people invited below can answer' in page
+    form = {'name': gifts.group.name, 'app': 'exchange', 'year': YEAR, 'self_service': '1',
+            'invite_only': '1', f'member-{family["Dee"].id}': 'invited',
+            f'member-{family["Bea"].id}': '', f'member-{family["Ann"].id}': 'in'}
+    client.post(f'/admin/groups/{gifts.group_id}', data=form)
+    assert gifts.group.status_of(family['Dee']) == 'invited'
+    assert gifts.group.status_of(family['Bea']) is None
+    assert gifts.group.status_of(family['Ann']) == 'in' and gifts.group.invite_only
+
+
+@pytest.fixture
+def outbox(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr('family.mail._post',
+                        lambda to, subject, body: sent.append((to, subject, body)))
+    client.application.config.update(MAILGUN_API_KEY='k', MAILGUN_DOMAIN='d', EMAIL_FROM='f')
+    return sent
+
+
+def email(client, family, kind, **form):
+    url = f'/exchange/admin/circles/{family["circle"].id}/{YEAR}/email?kind={kind}'
+    if not form:
+        page = client.get(url).get_data(as_text=True)
+        import html
+        import re
+        form = {'subject': html.unescape(re.search(r'name="subject"[^>]*value="([^"]*)"', page)[1]),
+                'body': html.unescape(re.search(r'<textarea[^>]*>(.*?)</textarea>', page, re.S)[1])}
+    return client.post(url, data=dict(form, kind=kind), follow_redirects=True)
+
+
+def test_invitation_and_reminder_emails(client, family, open_year, outbox):
+    gifts, stockings = open_year
+    page = client.get(f'/exchange/admin/circles/{family["circle"].id}/{YEAR}/email?kind=invite')
+    page = page.get_data(as_text=True)
+    assert 'Goes to 3: Ann Example, Art Example, Bea Example.' in page
+    assert 'How it reads for Ann Example' in page and '- Gifts ($60 limit, 4 items at most)' in page
+
+    assert b'Sent 3 email(s).' in email(client, family, 'invite').data
+    to, subject, body = outbox[0]
+    assert to == 'Ann Example <ann@example.com>' and subject == f'Maple {YEAR} gift exchange: are you in?'
+    assert '- Gifts ($60 limit, 4 items at most)\n- Stockings ($40 limit, 6 items at most)' in body
+    assert f'/login?token={family["Ann"].tokens[0].token}' in body and 'Hello Ann,' in body
+    assert 'Stockings' not in outbox[2][2]              # Bea is asked about gifts only
+
+    # A reminder goes only to those who still owe an answer.
+    del outbox[:]
+    gifts.group.set_status(family['Ann'], 'in')
+    stockings.group.set_status(family['Ann'], 'out')
+    gifts.group.set_status(family['Bea'], 'out')
+    db.session.commit()
+    assert b'Sent 1 email(s).' in email(client, family, 'remind').data
+    assert outbox[0][0].startswith('Art Example')
+    # Someone who declined everything gets no further invitation.
+    del outbox[:]
+    email(client, family, 'invite')
+    assert [to.split(' <')[0] for to, _, _ in outbox] == ['Ann Example', 'Art Example']
+
+
+def test_results_email_says_who_each_person_has(client, family, open_year, outbox):
+    gifts, stockings = open_year
+    assert b'there is nobody to send to' in email(
+        client, family, 'results', subject='s', body='b').data
+    for entry, names in ((gifts, ['Ann', 'Bea', 'Cat']), (stockings, ['Ann', 'Cat'])):
+        entry.set_pairs({family[a].id: family[b].id for a, b in zip(names, names[1:] + names[:1])})
+    gifts.status = PUBLISHED
+    db.session.commit()
+    assert b'Sent 3 email(s).' in email(client, family, 'results').data
+    bodies = {to.split(' ')[0]: body for to, _, body in outbox}
+    assert set(bodies) == {'Ann', 'Bea', 'Cat'}
+    assert 'Gifts: you have Bea ($60 limit, 4 items at most)' in bodies['Ann']
+    assert 'Stockings' not in bodies['Ann']             # drawn but not published
+    assert 'you have Cat' in bodies['Bea'] and 'Bea' not in bodies['Cat'].replace('Hello', '')
+    assert f'/login?token={family["Cat"].tokens[0].token}' in bodies['Cat']
+
+    stockings.status = PUBLISHED
+    db.session.commit()
+    del outbox[:]
+    email(client, family, 'results')
+    body = next(body for to, _, body in outbox if to.startswith('Ann'))
+    assert 'Gifts: you have Bea ($60 limit, 4 items at most)\nStockings: you have Cat ($40' in body
+
+
+def test_email_page_needs_admin_and_a_known_kind(client, family, open_year, sign_in):
+    base = f'/exchange/admin/circles/{family["circle"].id}/{YEAR}/email'
+    assert client.get(base + '?kind=bogus').status_code == 404
+    assert client.get(f'/exchange/admin/circles/{family["circle"].id}/1999/email?kind=invite'
+                      ).status_code == 404
+    assert b'a subject and a message are required' in email(
+        client, family, 'invite', subject=' ', body=' ').data
+    assert b'Nothing sent: template error' in email(
+        client, family, 'invite', subject='x', body='{{ oops').data
+    sign_in(family['Ann'])
+    assert client.get(base + '?kind=invite').status_code == 403

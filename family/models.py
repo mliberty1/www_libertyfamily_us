@@ -21,7 +21,8 @@ db = SQLAlchemy(metadata=MetaData(naming_convention=NAMING_CONVENTION))
 
 STATUS_IN = 'in'
 STATUS_OUT = 'out'
-STATUSES = (STATUS_IN, STATUS_OUT)
+STATUSES = (STATUS_IN, STATUS_OUT)            # the answers a person can give
+STATUS_INVITED = 'invited'                     # asked, no answer yet
 
 SOURCE_HUB = 'hub'
 
@@ -137,6 +138,8 @@ class Group(db.Model):
     app = db.Column(db.String(30), nullable=False)
     year = db.Column(db.Integer)
     self_service = db.Column(db.Boolean, nullable=False, default=False)
+    # With self_service: only people an admin has invited may answer.
+    invite_only = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
 
     memberships = db.relationship('Membership', back_populates='group',
                                   cascade='all, delete-orphan')
@@ -149,17 +152,21 @@ class Group(db.Model):
                         User.is_active)
                 .order_by(User.name).all())
 
+    def may_answer(self, user):
+        """Whether the user can opt themselves in or out."""
+        return self.self_service and (not self.invite_only or self.status_of(user) is not None)
+
     def status_of(self, user):
         entry = Membership.query.filter_by(group_id=self.id, user_id=user.id).first()
         return entry.status if entry else None
 
     def set_status(self, user, status):
-        """Set 'in' or 'out'; None removes the row (never asked)."""
+        """Set 'in', 'out', or 'invited'; None removes the row (never asked)."""
         entry = Membership.query.filter_by(group_id=self.id, user_id=user.id).first()
         if status is None:
             if entry:
                 db.session.delete(entry)
-        elif status not in STATUSES:
+        elif status not in STATUSES and status != STATUS_INVITED:
             raise ValueError(f'invalid membership status: {status!r}')
         elif entry:
             entry.status = status
@@ -176,7 +183,8 @@ class Group(db.Model):
 
 
 class Membership(db.Model):
-    """'out' is an explicit opt-out; no row means never asked."""
+    """'out' is an explicit opt-out; 'invited' is asked but not answered;
+    no row means never asked."""
     __tablename__ = 'memberships'
     __table_args__ = (db.UniqueConstraint('group_id', 'user_id'),)
 

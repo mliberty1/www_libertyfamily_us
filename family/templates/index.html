@@ -5,6 +5,9 @@
 <p>Sign in with your personal link to see everything.
    <a href="{{ url_for('auth.login') }}">Sign in</a></p>
 {% endif %}
+{% if exchange and exchange.signups %}
+{% with signups = exchange.signups %}{% include "exchange/_signup.html" %}{% endwith %}
+{% endif %}
 {% if exchange and exchange.assignments %}
 {% with assignments = exchange.assignments %}{% include "exchange/_mine.html" %}{% endwith %}
 <p><a href="{{ url_for('exchange.index') }}">See everyone's names</a></p>
