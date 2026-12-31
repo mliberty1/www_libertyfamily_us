@@ -7,8 +7,8 @@ entered.
 ## What people see
 
 - On the front page and on `/exchange/`, a signed-in person sees a card
-  for each of their assignments this year: the exchange, "You have
-  NAME", the dollar limit, the item limit, and any note. Only their own.
+  for each of their assignments this year: the exchange, "Pat, you
+  have NAME", the dollar limit, the item limit, and any note. Only their own.
 - "See everyone's names" leads to a table per exchange, givers down the
   side and years across, like the spreadsheet. A person can open the
   exchanges of a circle they give or receive in, or are signed up for.

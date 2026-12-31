@@ -56,10 +56,10 @@ def test_home_page_shows_who_you_have_and_the_limits(client, family, sign_in):
     sign_in(family['Ann'])
     for path in ('/', '/exchange/'):
         page = client.get(path).get_data(as_text=True)
-        assert f'Maple Gifts {YEAR}' in page and 'You have <strong>Bea</strong>' in page
+        assert f'Maple Gifts {YEAR}' in page and 'Ann, you have <strong>Bea</strong>' in page
         assert '<strong>$60</strong> limit' in page and '<strong>4</strong> items at most' in page
         assert 'Cards are welcome.' in page
-        assert f'Maple Stockings {YEAR}' in page and 'You have <strong>Cat</strong>' in page
+        assert f'Maple Stockings {YEAR}' in page and ', you have <strong>Cat</strong>' in page
         assert '<strong>$40</strong> limit' in page and '<strong>6</strong> items at most' in page
         # Only their own: nobody else's person appears.
         assert 'Dee' not in page and 'Bob' not in page
@@ -76,20 +76,20 @@ def test_no_item_limit_shows_only_dollars(client, family, sign_in):
 def test_drawn_names_stay_hidden_until_published(client, family, sign_in):
     entry = add_year(family['gifts'], YEAR, NAMES, family, status=DRAFT)
     sign_in(family['Ann'])
-    assert 'You have' not in client.get('/').get_data(as_text=True)
+    assert ', you have <strong>' not in client.get('/').get_data(as_text=True)
     page = client.get('/exchange/').get_data(as_text=True)
-    assert 'You have' not in page and 'have not been drawn yet' in page
+    assert ', you have <strong>' not in page and 'have not been drawn yet' in page
     assert 'Bea' not in client.get(f'/exchange/{family["gifts"].id}').get_data(as_text=True)
     entry.status = PUBLISHED
     db.session.commit()
-    assert 'You have <strong>Bea</strong>' in client.get('/').get_data(as_text=True)
+    assert ', you have <strong>Bea</strong>' in client.get('/').get_data(as_text=True)
 
 
 def test_other_years_are_not_this_years_answer(client, family, sign_in):
     add_year(family['gifts'], YEAR - 1, NAMES, family)
     add_year(family['gifts'], YEAR + 1, NAMES, family, shift=4)
     sign_in(family['Ann'])
-    assert 'You have' not in client.get('/').get_data(as_text=True)
+    assert ', you have <strong>' not in client.get('/').get_data(as_text=True)
     assert 'have not been drawn yet' in client.get('/exchange/').get_data(as_text=True)
 
 
@@ -257,7 +257,7 @@ def test_publish_reveals_and_locks_the_list(client, family, admin, sign_in):
 
     sign_in(family['Ann'])
     page = client.get('/').get_data(as_text=True)
-    assert f'give-what">Maple Gifts {YEAR}' in page and page.count('You have') == 1
+    assert f'give-what">Maple Gifts {YEAR}' in page and page.count(', you have <strong>') == 1
 
     sign_in(admin)
     client.post(f'/exchange/admin/years/{stockings.id}', data={'action': 'publish'})
@@ -444,7 +444,7 @@ def test_load_a_prepared_file(client, family, admin, sign_in):
 
     sign_in(family['Art'])
     page = client.get('/').get_data(as_text=True)
-    assert f'Birch Gifts {YEAR}' in page and 'You have <strong>Bob</strong>' in page
+    assert f'Birch Gifts {YEAR}' in page and 'Art, you have <strong>Bob</strong>' in page
     assert '<strong>$80</strong> limit' in page
     assert upload(client, history_file(family)).status_code == 403
 
@@ -537,7 +537,7 @@ def test_sign_up_closes_when_published(client, family, open_year, sign_in, admin
     client.post(f'/exchange/admin/years/{gifts.id}', data={'action': 'publish'})
     sign_in(family['Ann'])
     page = client.get('/').get_data(as_text=True)
-    assert 'You have <strong>Bea</strong>' in page
+    assert ', you have <strong>Bea</strong>' in page
     assert f'Are you in for {YEAR}?' in page and 'Maple Stockings' in page   # still open
     assert page.count('signup-row') == 1
     assert answer(client, gifts, 'out').status_code == 400

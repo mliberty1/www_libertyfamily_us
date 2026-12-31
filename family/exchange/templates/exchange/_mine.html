@@ -4,7 +4,7 @@
     {% set entry = a.exchange_year %}
     <section class="give">
         <p class="give-what">{{ entry.title }}</p>
-        <p class="give-who">You have <strong>{{ a.receiver.display_name }}</strong></p>
+        <p class="give-who">{{ a.giver.display_name }}, you have <strong>{{ a.receiver.display_name }}</strong></p>
         {% if entry.dollar_limit or entry.item_limit %}
         <p class="give-limits">
             {% if entry.dollar_limit %}<span><strong>${{ entry.dollar_limit }}</strong> limit</span>{% endif %}
