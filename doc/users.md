@@ -50,12 +50,27 @@ edge, and run, with the environment set as above:
   email is matched on an exact, unique name; otherwise a new person is
   created. Review the output and fix names or merge by hand in the admin
   pages if two rows turn out to be the same person.
+- Two people who share an address in an old site are imported as one
+  person, because the importer cannot tell that from one person with two
+  spellings of their name. Add the second person by hand (see
+  [shared addresses](#shared-email-addresses)) with the name the old site
+  uses, then run the import again: it moves that person's old link, and
+  `flask bowl import ... --replace` moves their picks.
 - Existing tokens are kept, so links already sent keep working.
 - Admin rights are never imported; grant them on the person's page.
 - Inactive cookbook users are skipped. Bowl pool participants who are
   not active this year are imported but not added to the year's group.
 - The commands create the "Cookbook" and "Bowl pool YEAR" groups and can
   be re-run safely; an existing in or out answer is never overwritten.
+
+## Shared email addresses
+
+Two people may use the same address, for example a couple. Only an admin
+can set that up: on Add a person, or on a person's page, tick "Allow a
+shared email address". Each person still has their own login link, and a
+group email sends each of them their own message to the shared address.
+On their profile, a person can keep a shared address but cannot move to
+one that someone else uses.
 
 ## Sending email
 

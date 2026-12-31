@@ -47,7 +47,7 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     nickname = db.Column(db.String(50))
-    email = db.Column(db.String(254), unique=True)
+    email = db.Column(db.String(254), index=True)   # may be shared, e.g. by a couple
     is_admin = db.Column(db.Boolean, nullable=False, default=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     household_id = db.Column(db.Integer, db.ForeignKey('households.id'))

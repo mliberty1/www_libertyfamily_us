@@ -4,8 +4,8 @@ from datetime import datetime
 import click
 from flask.cli import AppGroup
 
-from ..cli import import_bowl_people, read_backup
-from ..models import STATUS_IN, LoginToken, User, db
+from ..cli import find_person, import_bowl_people, read_backup
+from ..models import STATUS_IN, LoginToken, db
 from ..validate import clean_email
 from .models import Bowl, Option, Pick, Round, season_group
 
@@ -26,10 +26,7 @@ def _find_user(row):
         email = clean_email(row['email'])
     except ValueError:
         email = None
-    if email:
-        return User.query.filter_by(email=email).first()
-    same_name = User.query.filter_by(name=' '.join((row['name'] or '').split())).all()
-    return same_name[0] if len(same_name) == 1 else None
+    return find_person(' '.join((row['name'] or '').split()), email)
 
 
 def import_season(database, season, replace=False):
@@ -71,10 +68,11 @@ def import_season(database, season, replace=False):
         db.session.add(bowl)
     db.session.flush()
 
-    picks = 0
+    picks, seen = 0, set()
     for row in read_backup(database, 'SELECT * FROM picks ORDER BY id'):
         user, bowl = users.get(row['participant_id']), games.get(row['bowl_id'])
-        if user and bowl:
+        if user and bowl and (user.id, bowl.id) not in seen:
+            seen.add((user.id, bowl.id))   # two old participants can be one person here
             db.session.add(Pick(user_id=user.id, bowl_id=bowl.id,
                                 picked_team=row['picked_team']))
             picks += 1

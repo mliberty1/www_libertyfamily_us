@@ -349,7 +349,7 @@
             {%- set _ = nav_links.append(('bowl.picks', 'My Picks')) -%}
             {%- if current_user.is_admin %}{% set _ = nav_links.append(('bowl.admin_index', 'Admin')) %}{% endif -%}
         {%- endif -%}
-        {%- set _ = nav_links.extend([('bowl.history', 'History'), ('core.index', 'Liberty Family')]) -%}
+        {%- set _ = nav_links.extend([('bowl.history', 'History'), ('core.index', 'Family')]) -%}
         {%- if current_user -%}
             {%- set _ = nav_links.append(('auth.profile', current_user.display_name)) -%}
         {%- else -%}

@@ -25,7 +25,7 @@
                 {% if can_edit %}
                     <li><a href="{{ url_for('cookbook.recipe_new') }}">New Recipe</a></li>
                 {% endif %}
-                <li><a href="{{ url_for('core.index') }}">Liberty Family</a></li>
+                <li><a href="{{ url_for('core.index') }}">Family</a></li>
                 {% if current_user %}
                     <li><a href="{{ url_for('auth.profile') }}" class="nav-user">{{ current_user.display_name }}</a></li>
                 {% else %}

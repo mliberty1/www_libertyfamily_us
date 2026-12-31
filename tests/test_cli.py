@@ -115,3 +115,41 @@ def test_import_reports_unreadable_database(run, tmp_path):
     result = run('import-cookbook', str(path))
     assert result.exit_code != 0
     assert 'could not read' in result.output
+
+
+@pytest.fixture
+def shared_db(tmp_path):
+    """An old bowl pool where a couple uses one email address."""
+    path = tmp_path / 'shared.db'
+    connection = sqlite3.connect(path)
+    connection.execute('''CREATE TABLE participants (id INTEGER PRIMARY KEY, name TEXT,
+        nickname TEXT, email TEXT, invite_token TEXT, is_admin BOOLEAN, is_active BOOLEAN)''')
+    connection.executemany('INSERT INTO participants VALUES (?,?,?,?,?,?,?)', [
+        (1, 'Pat Example', None, 'home@example.com', 'bowl-pat', 0, 1),
+        (2, 'Sam Example', None, 'home@example.com', 'bowl-sam', 0, 1),
+    ])
+    connection.commit()
+    connection.close()
+    return str(path)
+
+
+def test_import_separates_people_who_share_an_email(run, shared_db):
+    # The first import cannot tell them apart: one person, both links.
+    run('import-bowl', shared_db, '--year', '2026')
+    pat = User.query.one()
+    assert {t.token for t in pat.tokens} == {'bowl-pat', 'bowl-sam'}
+
+    # Once the admin adds the second person, the next import sorts it out.
+    sam = User(name='Sam Example', email='home@example.com')
+    db.session.add(sam)
+    db.session.commit()
+    result = run('import-bowl', shared_db, '--year', '2026')
+    assert 'moved a link from Pat Example to Sam Example' in result.output
+    assert LoginToken.query.filter_by(token='bowl-sam').one().user is sam
+    assert LoginToken.query.filter_by(token='bowl-pat').one().user is pat
+    assert Group.query.one().status_of(sam) == 'in'
+    assert User.query.count() == 2
+
+    result = run('link', 'home@example.com')
+    assert result.output.count('/login?token=') == 2
+    assert 'Pat Example: ' in result.output and 'Sam Example: ' in result.output

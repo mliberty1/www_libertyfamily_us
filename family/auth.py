@@ -103,7 +103,9 @@ def profile():
         try:
             nickname = clean_text(request.form.get('nickname'), 50) or None
             email = clean_email(request.form.get('email'))
-            if email and User.query.filter(User.email == email, User.id != user.id).first():
+            # Only an admin can make two people share an address.
+            if email and email != user.email and User.query.filter(
+                    User.email == email, User.id != user.id).first():
                 raise ValueError('that email address belongs to someone else')
         except ValueError as ex:
             flash(f'Not saved: {ex}.', 'error')

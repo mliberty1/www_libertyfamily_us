@@ -43,12 +43,28 @@ def add_user(name, email, admin):
 @click.argument('email')
 def show_link(email):
     """Print the login link for an existing person."""
-    user = User.query.filter_by(email=(email or '').strip().lower()).first()
-    if user is None:
+    people = User.query.filter_by(email=(email or '').strip().lower()).order_by(User.id).all()
+    if not people:
         raise click.ClickException(f'nobody has the email address {email}')
-    link = _link(user)
+    links = [(user.name, _link(user)) for user in people]
     db.session.commit()
-    click.echo(link)
+    for name, link in links:
+        click.echo(link if len(links) == 1 else f'{name}: {link}')
+
+
+def find_person(name, email):
+    """The existing person for an old site's row, or None.
+
+    Matches on email, or on an exact and unique name when the row has no
+    email. Among people who share the address, the name decides.
+    """
+    if not email:
+        same_name = User.query.filter_by(name=name).all()
+        return same_name[0] if len(same_name) == 1 else None
+    people = User.query.filter_by(email=email).order_by(User.id).all()
+    if len(people) > 1:
+        people = [user for user in people if user.name == name]
+    return people[0] if people else None
 
 
 def import_people(rows, source, group=None, log=click.echo):
@@ -71,11 +87,7 @@ def import_people(rows, source, group=None, log=click.echo):
             log(f"  skipped {row.get('name')!r}: {ex}")
             continue
 
-        if email:
-            user = User.query.filter_by(email=email).first()
-        else:
-            same_name = User.query.filter_by(name=name).all()
-            user = same_name[0] if len(same_name) == 1 else None
+        user = find_person(name, email)
         if user is None:
             user = User(name=name, email=email,
                         nickname=clean_text(row.get('nickname'), 50) or None)
@@ -93,6 +105,11 @@ def import_people(rows, source, group=None, log=click.echo):
             if owner is None:
                 user.issue_token(source=source, token=token)
                 counts['tokens'] += 1
+            elif owner.user is not user and email and owner.user.email == email \
+                    and user.name == name:
+                # Two people sharing an address were first imported as one.
+                log(f'  moved a link from {owner.user.name} to {name}')
+                owner.user = user
             elif owner.user is not user:
                 log(f'  token for {name} already belongs to {owner.user.name}; not imported')
 

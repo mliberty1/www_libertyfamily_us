@@ -19,7 +19,7 @@ def shutdowns(monkeypatch):
 def test_index(client):
     response = client.get('/')
     assert response.status_code == 200
-    assert b'Liberty Family' in response.data
+    assert b'<h1>Family</h1>' in response.data
 
 
 def test_healthz_reports_commit(client):

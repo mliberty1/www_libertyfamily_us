@@ -65,7 +65,7 @@ def test_add_person_issues_link(client, admin):
 @pytest.mark.parametrize('data, reason', [
     ({'name': '', 'email': 'x@example.com'}, 'a name is required'),
     ({'name': 'X', 'email': 'bad'}, 'invalid email'),
-    ({'name': 'X', 'email': 'admin@example.com'}, 'belongs to someone else'),
+    ({'name': 'X', 'email': 'admin@example.com'}, 'belongs to '),
     ({'name': 'X' * 101}, 'at most 100'),
 ])
 def test_add_person_validation(client, admin, data, reason):
@@ -73,6 +73,43 @@ def test_add_person_validation(client, admin, data, reason):
     assert reason in response.get_data(as_text=True)
     assert User.query.count() == 1
     assert Household.query.count() == 0
+
+
+def test_admin_can_force_a_shared_email(client, admin, make_user):
+    pat = make_user('Pat Example', 'home@example.com')
+    form = {'name': 'Sam Example', 'email': 'Home@Example.com', 'is_active': '1'}
+    response = client.post('/admin/users/new', data=form)
+    assert b'belongs to Pat Example' in response.data
+    assert b'Allow a shared email address' in response.data
+    client.post('/admin/users/new', data=dict(form, allow_shared_email='1'))
+    sam = User.query.filter_by(name='Sam Example').one()
+    assert sam.email == pat.email == 'home@example.com'
+    assert sam.active_tokens[0].token != pat.active_tokens[0].token
+
+    # Editing either of them later needs no tick while the address is unchanged.
+    client.post(f'/admin/users/{sam.id}', data=dict(form, nickname='Sammy'))
+    assert sam.nickname == 'Sammy'
+    # Moving someone else onto the address does.
+    other = make_user('Kid Example', 'kid@example.com')
+    client.post(f'/admin/users/{other.id}', data={'name': other.name,
+                                                 'email': 'home@example.com'})
+    assert other.email == 'kid@example.com'
+    client.post(f'/admin/users/{other.id}', data={
+        'name': other.name, 'email': 'home@example.com', 'allow_shared_email': '1'})
+    assert other.email == 'home@example.com'
+
+
+def test_email_goes_to_each_person_sharing_an_address(client, admin, make_user, monkeypatch):
+    sent = []
+    monkeypatch.setattr('family.mail._post', lambda to, subject, body: sent.append((to, body)))
+    client.application.config.update(MAILGUN_API_KEY='k', MAILGUN_DOMAIN='d', EMAIL_FROM='f')
+    pat, sam = (make_user(name, 'home@example.com') for name in ('Pat Example', 'Sam Example'))
+    from family import mail
+    with client.application.test_request_context():
+        mail.send_to_users([pat, sam], 'Hi', '{{ name }} {{ login_url }}')
+    assert [to for to, _ in sent] == ['Pat Example <home@example.com>',
+                                      'Sam Example <home@example.com>']
+    assert pat.active_tokens[0].token in sent[0][1] and sam.active_tokens[0].token in sent[1][1]
 
 
 def test_edit_person_and_join_existing_household(client, admin, make_user):

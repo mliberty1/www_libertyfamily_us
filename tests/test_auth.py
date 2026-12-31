@@ -111,3 +111,12 @@ def test_login_token_prefers_hub_then_creates(app):
     lonely = User(name='No Tokens')
     db.session.add(lonely)
     assert lonely.login_token().source == 'hub'
+
+
+def test_profile_keeps_a_shared_email(make_user, sign_in):
+    make_user('Sam Example', 'home@example.com')
+    user = make_user('Pat Example', 'home@example.com')
+    client = sign_in(user)
+    client.post('/profile', data={'nickname': 'Patty', 'email': 'home@example.com'})
+    db.session.refresh(user)
+    assert (user.nickname, user.email) == ('Patty', 'home@example.com')

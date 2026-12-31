@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ user.name or 'Add a person' }} - Liberty Family{% endblock %}
+{% block title %}{{ user.name or 'Add a person' }} - Family{% endblock %}
 {% block content %}
 {% set v = form if form else {} %}
 <h1>{{ user.name if user.id else 'Add a person' }}</h1>
@@ -12,6 +12,9 @@
         <input name="nickname" maxlength="50" value="{{ v.get('nickname', user.nickname or '') }}"></label>
     <label>Email
         <input name="email" type="email" maxlength="254" value="{{ v.get('email', user.email or '') }}"></label>
+    <label class="check"><input type="checkbox" name="allow_shared_email" value="1"
+        {{ 'checked' if v.get('allow_shared_email') }}> Allow a shared email address
+        <span class="hint">for people who use the same address; each still has their own link</span></label>
     <label>Household <span class="hint">spouses share one; used by the gift exchange</span>
         <select name="household_id">
             <option value="">None</option>

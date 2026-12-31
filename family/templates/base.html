@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <meta name="referrer" content="same-origin">
-    <title>{% block title %}Liberty Family{% endblock %}</title>
+    <title>{% block title %}Family{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <header>
-        <a class="site-name" href="{{ url_for('core.index') }}">Liberty Family</a>
+        <a class="site-name" href="{{ url_for('core.index') }}">Family</a>
         <nav>
             {% if current_user %}
                 {% if current_user.is_admin %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}

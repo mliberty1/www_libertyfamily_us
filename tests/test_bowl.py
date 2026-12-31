@@ -552,3 +552,25 @@ def test_import_season_again_needs_replace(run, old_bowl):
     assert (Bowl.query.count(), Pick.query.count(), Round.query.count()) == (2, 4, 2)
     assert [u.name for u in participants(2026)] == ['Pat Example', 'Kid Example']
     assert User.query.count() == 3
+
+
+def test_import_season_with_a_shared_email(run, tmp_path, make_user):
+    path = tmp_path / 'bowl.db'
+    connection = sqlite3.connect(path)
+    connection.executescript(OLD_SCHEMA + '''
+        UPDATE participants SET email = 'pat@example.com' WHERE id = 4;''')
+    connection.close()
+
+    # Imported as one person at first: the second set of picks is dropped.
+    result = run('bowl', 'import', str(path), '--season', '2026')
+    assert result.exit_code == 0, result.output
+    assert User.query.filter_by(email='pat@example.com').count() == 1
+    assert Pick.query.count() == 3
+
+    make_user('Kid Example', 'pat@example.com')
+    result = run('bowl', 'import', str(path), '--season', '2026', '--replace')
+    assert result.exit_code == 0, result.output
+    kid = User.query.filter_by(name='Kid Example').one()
+    assert [p.picked_team for p in Pick.query.filter_by(user_id=kid.id)] == ['favored']
+    assert Pick.query.count() == 4
+    assert [u.name for u in participants(2026)] == ['Pat Example', 'Kid Example']

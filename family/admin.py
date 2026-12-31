@@ -45,8 +45,11 @@ def _apply_user_form(user):
     if not name:
         raise ValueError('a name is required')
     email = clean_email(request.form.get('email'))
-    if email and User.query.filter(User.email == email, User.id != user.id).first():
-        raise ValueError('that email address belongs to someone else')
+    if email and email != user.email and not request.form.get('allow_shared_email'):
+        other = User.query.filter(User.email == email, User.id != user.id).first()
+        if other:
+            raise ValueError(f'that email address belongs to {other.name}; tick '
+                             '"Allow a shared email address" to use it for both')
     is_admin = bool(request.form.get('is_admin'))
     is_active = bool(request.form.get('is_active'))
     if user.id == g.user.id and not (is_admin and is_active):
