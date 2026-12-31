@@ -37,6 +37,7 @@ node tests/js/test_scaler.js
 | `family/bowl/`      | The bowl pool: picks, scoreboard, live scores     |
 | `family/games/`     | Scorecards (Oh Hell) and the game history         |
 | `family/exchange/`  | Gift exchanges: who has whom, limits, the draw    |
+| `family/news/`      | News headlines from RSS and Atom feeds            |
 | `tools/`            | `fetch_bowl_odds.py` builds a season's games file |
 | `migrations/`       | Alembic schema migrations                         |
 | `wsgi.py`           | gunicorn entry point (`wsgi:app`)                 |

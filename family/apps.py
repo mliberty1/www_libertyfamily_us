@@ -19,6 +19,8 @@ APPS = (
            'Scorecards and history'),
     SubApp('exchange', 'Gift Exchanges', '/exchange/',
            'Who you have for gifts and stockings, and the limits.'),
+    SubApp('news', 'News', '/news/',
+           'Headlines from reliable, straightforward sources.'),
 )
 
 def visible_apps(user):

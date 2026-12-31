@@ -138,3 +138,13 @@ details.menu nav hr { border: 0; border-top: 1px solid var(--rule); margin: 0.3r
 /* Admin "Browse as" banner */
 .browse-as { background: #fff3cd; color: #1a1a1a; border-bottom: 1px solid #e0c060; padding: 0.4rem 1rem; text-align: center; }
 .browse-as button { margin-left: 0.75rem; padding: 0.15rem 0.7rem; }
+
+/* News */
+.subnav a[aria-current] { font-weight: 700; text-decoration: none; color: var(--fg); }
+.news { list-style: none; padding: 0; }
+.news li { padding: 0.7rem 0; border-top: 1px solid var(--rule); }
+.news li > a { display: block; font-weight: 600; font-size: 1.05rem; text-decoration: none; }
+.news li > a:hover { text-decoration: underline; }
+.news li > a:visited { color: color-mix(in srgb, var(--fg) 60%, transparent); }
+.news p { margin: 0.3rem 0 0; }
+td.feed-url { word-break: break-all; font-size: 0.85rem; }

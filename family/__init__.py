@@ -72,7 +72,7 @@ def create_app(config=None):
     migrate.init_app(app, db, render_as_batch=True, include_name=_modelled_tables_only)
     csrf.init_app(app)
 
-    from . import admin, auth, bowl, cli, cookbook, core, exchange, games
+    from . import admin, auth, bowl, cli, cookbook, core, exchange, games, news
     from .bowl.cli import bowl_cli
     from .cookbook.cli import cookbook_cli
     app.register_blueprint(core.bp)
@@ -82,8 +82,10 @@ def create_app(config=None):
     app.register_blueprint(bowl.bp)
     app.register_blueprint(games.bp)
     app.register_blueprint(exchange.bp)
+    app.register_blueprint(news.bp)
     app.cli.add_command(cli.users_cli)
     app.cli.add_command(cookbook_cli)
     app.cli.add_command(bowl_cli)
+    app.cli.add_command(news.news_cli)
     csrf.exempt(core.webhook_update)  # called by GitHub Actions, not a browser
     return app

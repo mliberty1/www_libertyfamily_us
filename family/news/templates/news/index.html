@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}News - Family{% endblock %}
+{% block content %}
+<h1>News</h1>
+<p class="hint">Headlines from news organizations chosen for accurate, straightforward
+   reporting. A headline opens the story on the publisher's own site.</p>
+<nav class="subnav">
+    <a href="{{ url_for('news.index') }}" {% if not chosen %}aria-current="page"{% endif %}>All</a>
+    {% for feed in feeds %}
+    <a href="{{ url_for('news.index', source=feed.id) }}"
+       {% if chosen and chosen.id == feed.id %}aria-current="page"{% endif %}>{{ feed.name }}</a>
+    {% endfor %}
+    {% if current_user and current_user.is_admin %}<a href="{{ url_for('news.admin') }}">Manage feeds</a>{% endif %}
+</nav>
+{% if items %}
+<ul class="news">
+    {% for item in items %}
+    <li>
+        <a href="{{ item.link }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
+        <span class="hint">{{ item.feed.name }} · {{ item.published_at | ago }}</span>
+        {% if item.summary %}<p>{{ item.summary }}</p>{% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p>No headlines yet. They refresh every half hour.</p>
+{% endif %}
+{% endblock %}

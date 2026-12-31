@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}News feeds - Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>News feeds</h1>
+{% include "admin/_nav.html" %}
+<p><a href="{{ url_for('news.index') }}">See the news page</a></p>
+<table>
+    <tr><th>Source</th><th>Feed address</th><th>Headlines</th><th>Last read</th><th></th></tr>
+    {% for feed in feeds %}
+    <tr class="{{ '' if feed.is_active else 'inactive' }}">
+        <td>{{ feed.name }}</td>
+        <td class="feed-url">{{ feed.url }}
+            {% if feed.error %}<br><span class="pill out">Failed</span> <span class="hint">{{ feed.error }}</span>{% endif %}</td>
+        <td>{{ feed.items | length }}</td>
+        <td>{{ feed.fetched_at | ago if feed.fetched_at else 'never' }}</td>
+        <td class="actions">
+            <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="feed_id" value="{{ feed.id }}">
+                <button name="action" value="toggle" class="quiet">{{ 'Hide' if feed.is_active else 'Show' }}</button>
+                <button name="action" value="delete" class="quiet"
+                        onclick="return confirm('Remove {{ feed.name }} and its headlines?')">Remove</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p><button name="action" value="refresh">Refresh now</button></p>
+</form>
+
+<h2>Add a feed</h2>
+<form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Name <span class="hint">shown beside each headline</span>
+        <input name="name" maxlength="60" required></label>
+    <label>Feed address <span class="hint">an RSS or Atom link</span>
+        <input name="url" type="url" maxlength="500" required></label>
+    <button name="action" value="add">Add</button>
+</form>
+{% endblock %}

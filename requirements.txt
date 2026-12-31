@@ -8,3 +8,4 @@ gunicorn>=23.0.0,<24
 WeasyPrint>=67.0,<68
 rapidfuzz>=3.0.0,<4
 websockets>=13,<18
+feedparser>=6.0.11,<7
