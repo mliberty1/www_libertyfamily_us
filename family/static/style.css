@@ -1,0 +1,32 @@
+:root {
+    color-scheme: light dark;
+    --fg: #1f2a33;
+    --bg: #fbfaf7;
+    --accent: #1f6f5c;
+    --rule: #d9d5cc;
+}
+@media (prefers-color-scheme: dark) {
+    :root { --fg: #e6e3dc; --bg: #171b1f; --accent: #6fcfb6; --rule: #343a40; }
+}
+body {
+    margin: 0;
+    font: 1.05rem/1.6 system-ui, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+}
+header { padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--rule); }
+.site-name { font-weight: 600; color: var(--fg); text-decoration: none; }
+main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.25rem; }
+h1 { font-size: 1.8rem; margin: 0.5rem 0 1rem; }
+a { color: var(--accent); }
+.apps { list-style: none; padding: 0; }
+.apps li { margin: 0.5rem 0; }
+.apps a {
+    display: block;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.5rem;
+    text-decoration: none;
+    font-weight: 600;
+}
+.apps a:hover { border-color: var(--accent); }
