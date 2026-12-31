@@ -25,6 +25,12 @@ def _sqlite_pragmas(dbapi_connection, _record):
     cursor.close()
 
 
+def _modelled_tables_only(name, type_, _parent_names):
+    # Autogenerate must ignore tables that only hand-written migrations own:
+    # the cookbook's tables and the shadow tables of its FTS5 indexes.
+    return type_ != 'table' or name in db.metadata.tables
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     is_dev = os.environ.get('FLASK_ENV') == 'development'
@@ -63,13 +69,16 @@ def create_app(config=None):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     db.init_app(app)
-    migrate.init_app(app, db, render_as_batch=True)
+    migrate.init_app(app, db, render_as_batch=True, include_name=_modelled_tables_only)
     csrf.init_app(app)
 
-    from . import admin, auth, cli, core
+    from . import admin, auth, cli, cookbook, core
+    from .cookbook.cli import cookbook_cli
     app.register_blueprint(core.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(admin.bp)
+    app.register_blueprint(cookbook.bp)
     app.cli.add_command(cli.users_cli)
+    app.cli.add_command(cookbook_cli)
     csrf.exempt(core.webhook_update)  # called by GitHub Actions, not a browser
     return app

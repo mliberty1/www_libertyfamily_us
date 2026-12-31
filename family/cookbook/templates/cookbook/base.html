@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Family Cookbook{% endblock %}</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="{{ url_for('cookbook.static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('cookbook.static', filename='favicon.png') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('cookbook.static', filename='favicon.svg') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('cookbook.static', filename='apple-touch-icon.png') }}">
+
+    <link rel="stylesheet" href="{{ url_for('cookbook.static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('cookbook.static', filename='print.css') }}" media="print">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('cookbook.index') }}" class="nav-brand">Family Cookbook</a>
+            <ul class="nav-menu">
+                <li><a href="{{ url_for('cookbook.index') }}">Browse</a></li>
+                <li><a href="{{ url_for('cookbook.search') }}">Search</a></li>
+                {% if can_edit %}
+                    <li><a href="{{ url_for('cookbook.recipe_new') }}">New Recipe</a></li>
+                {% endif %}
+                <li><a href="{{ url_for('core.index') }}">Liberty Family</a></li>
+                {% if current_user %}
+                    <li><a href="{{ url_for('auth.profile') }}" class="nav-user">{{ current_user.display_name }}</a></li>
+                {% else %}
+                    <li><a href="{{ url_for('auth.login', next=request.path) }}">Login</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <p>&copy; {{ current_year() }} Family Cookbook | Recipes with Love</p>
+    </footer>
+
+    <script>const COOKBOOK_BASE = {{ url_for('cookbook.index')|tojson }};</script>
+    <script src="{{ url_for('cookbook.static', filename='recipe-scaler.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

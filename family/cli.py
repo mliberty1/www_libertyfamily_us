@@ -105,7 +105,8 @@ def import_people(rows, source, group=None, log=click.echo):
     return counts
 
 
-def _read(path, query):
+def read_backup(path, query):
+    """Rows of a read-only query against an old site's SQLite backup."""
     connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
     connection.row_factory = sqlite3.Row
     try:
@@ -124,7 +125,7 @@ def _report(counts):
 @click.argument('database', type=click.Path(exists=True, dir_okay=False))
 def import_cookbook(database):
     """Import people from a family_cookbook backup."""
-    rows = _read(database, '''
+    rows = read_backup(database, '''
         SELECT name, email, auth_token AS token, 1 AS is_member
         FROM users WHERE is_active = 1 ORDER BY id''')
     group = Group.ensure('Cookbook', 'cookbook')
@@ -137,7 +138,7 @@ def import_cookbook(database):
               help='Season the active participants are in, e.g. 2026.')
 def import_bowl(database, year):
     """Import people from a bowl_pool backup."""
-    rows = _read(database, '''
+    rows = read_backup(database, '''
         SELECT name, nickname, email, invite_token AS token, is_active AS is_member
         FROM participants ORDER BY id''')
     group = Group.ensure(f'Bowl pool {year}', 'bowl', year)

@@ -11,7 +11,7 @@ class SubApp:
 
 
 APPS = (
-    SubApp('cookbook', 'Family Cookbook', 'https://cookbook.libertyfamily.us/',
+    SubApp('cookbook', 'Family Cookbook', '/cookbook/',
            'Family recipes, with history and a printable book.'),
     SubApp('bowl', 'Bowl Pool', 'https://bowl.libertyfamily.us/',
            'Pick the college bowl games against the spread.'),

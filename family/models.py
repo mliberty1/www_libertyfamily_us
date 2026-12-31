@@ -65,6 +65,11 @@ class User(db.Model):
     def display_name(self):
         return self.nickname or self.name
 
+    def in_app(self, app_key):
+        """True for admins and for anyone who is in one of the app's groups."""
+        return self.is_admin or any(
+            m.status == STATUS_IN and m.group.app == app_key for m in self.memberships)
+
     @property
     def active_tokens(self):
         return [t for t in self.tokens if t.revoked_at is None]

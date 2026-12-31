@@ -1,0 +1,64 @@
+{% extends "cookbook/base.html" %}
+
+{% block title %}Browse Recipes - Family Cookbook{% endblock %}
+
+{% block content %}
+<h1>Family Recipes</h1>
+
+<div class="pdf-download-section no-print" style="margin-bottom: 2rem;">
+    <a href="{{ url_for('cookbook.download_pdf') }}" class="btn btn-primary">
+        Download Complete Cookbook PDF
+    </a>
+    <p style="margin-top: 0.5rem; font-size: 0.9rem; color: #7f8c8d;">
+        Get all recipes in a printable PDF format, perfect for two-sided printing.
+    </p>
+</div>
+
+<div class="recipe-categories">
+    {% for category, recipes in by_category.items() %}
+        <div class="category-accordion">
+            <h2 class="category-header" onclick="toggleCategory(this)" role="button" tabindex="0" onkeypress="if(event.key==='Enter') toggleCategory(this)">
+                <span class="accordion-icon">▶</span> {{ category }} ({{ recipes|length }})
+            </h2>
+            <div class="category-content" style="display: none;">
+                <div class="recipe-grid">
+                    {% for recipe in recipes %}
+                        <div class="recipe-card">
+                            <a href="{{ url_for('cookbook.recipe_detail', slug=recipe.slug) }}">
+                                <h3>{{ recipe.name }}</h3>
+                                <p class="recipe-author">by {{ recipe.author }}</p>
+                                <p class="recipe-description">{{ recipe.description }}</p>
+                                <div class="recipe-meta">
+                                    <span class="recipe-time">{{ recipe.total_time|format_duration }}</span>
+                                    <span class="recipe-difficulty">{{ recipe.educational_level }}</span>
+                                </div>
+                            </a>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+
+{% if not by_category %}
+    <p class="empty-state">No recipes found. {% if can_edit %}<a href="{{ url_for('cookbook.recipe_new') }}">Add the first recipe!</a>{% endif %}</p>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleCategory(header) {
+    const content = header.nextElementSibling;
+    const icon = header.querySelector('.accordion-icon');
+
+    if (content.style.display === 'none') {
+        content.style.display = 'block';
+        icon.textContent = '▼';
+    } else {
+        content.style.display = 'none';
+        icon.textContent = '▶';
+    }
+}
+</script>
+{% endblock %}

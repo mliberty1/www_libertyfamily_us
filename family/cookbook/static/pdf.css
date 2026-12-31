@@ -1,0 +1,334 @@
+/* PDF Cookbook Styles - For WeasyPrint PDF Generation */
+
+/* Import existing print styles for recipe content */
+@import url('print.css');
+
+/* Page setup - Letter size with margins */
+@page {
+    size: letter;
+    margin: 0.75in 0.75in 1in 0.75in; /* Extra bottom margin for footer */
+}
+
+/* Default footer with page numbers on outside edge and section name in center */
+@page :left {
+    @bottom-left {
+        content: counter(page);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 9pt;
+        padding-top: 0.3in;
+    }
+    @bottom-center {
+        content: string(section-name);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 9pt;
+        font-style: italic;
+        padding-top: 0.3in;
+    }
+}
+
+@page :right {
+    @bottom-right {
+        content: counter(page);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 9pt;
+        padding-top: 0.3in;
+    }
+    @bottom-center {
+        content: string(section-name);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 9pt;
+        font-style: italic;
+        padding-top: 0.3in;
+    }
+}
+
+/* Suppress footers on front matter pages */
+@page title-page {
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+    @bottom-center { content: none; }
+}
+
+@page dedication-page {
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+    @bottom-center { content: none; }
+}
+
+@page toc-page {
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+    @bottom-center { content: none; }
+}
+
+/* Named pages for each section to display section name in footer */
+@page appetizers { @bottom-center { content: "Appetizers"; } }
+@page beverages { @bottom-center { content: "Beverages"; } }
+@page breads { @bottom-center { content: "Breads"; } }
+@page breakfast { @bottom-center { content: "Breakfast"; } }
+@page desserts { @bottom-center { content: "Desserts"; } }
+@page entrees { @bottom-center { content: "Entrees"; } }
+@page salads { @bottom-center { content: "Salads"; } }
+@page sides { @bottom-center { content: "Sides"; } }
+
+/* Apply named pages to sections */
+.section-appetizers { page: appetizers; }
+.section-beverages { page: beverages; }
+.section-breads { page: breads; }
+.section-breakfast { page: breakfast; }
+.section-desserts { page: desserts; }
+.section-entrees { page: entrees; }
+.section-salads { page: salads; }
+.section-sides { page: sides; }
+
+/* Title Page Styling */
+.title-page {
+    page: title-page;
+    page-break-after: always;
+    height: 9in;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.title-content h1 {
+    font-family: Georgia, serif;
+    font-size: 48pt;
+    font-weight: bold;
+    margin-bottom: 24pt;
+    color: #2c3e50;
+}
+
+.title-content .date {
+    font-family: Georgia, serif;
+    font-size: 18pt;
+    color: #7f8c8d;
+}
+
+/* Dedication Page Styling */
+.dedication-page {
+    page: dedication-page;
+    page-break-after: always;
+    height: 9in;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.dedication-content p {
+    font-family: Georgia, serif;
+    font-size: 20pt;
+    font-style: italic;
+    line-height: 1.6;
+    color: #34495e;
+}
+
+/* Table of Contents Styling */
+.toc-page {
+    page: toc-page;
+    page-break-after: always;
+}
+
+.toc-page h1 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 32pt;
+    font-weight: bold;
+    margin-bottom: 24pt;
+    border-bottom: 3pt solid #2c3e50;
+    padding-bottom: 8pt;
+}
+
+.toc-section {
+    margin-bottom: 16pt;
+    page-break-inside: avoid;
+}
+
+.toc-section h2 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16pt;
+    font-weight: bold;
+    color: #3498db;
+    margin-bottom: 8pt;
+}
+
+.toc-section ul {
+    list-style: none;
+    padding-left: 16pt;
+    margin: 0;
+}
+
+.toc-section li {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.6;
+    margin-bottom: 6pt;
+}
+
+/* TOC links with page numbers */
+.toc-link {
+    display: block;
+    text-decoration: none;
+    color: #2c3e50;
+    overflow: hidden;
+    position: relative;
+}
+
+.toc-link:hover {
+    color: #3498db;
+}
+
+.toc-link .recipe-name {
+    background: white !important;
+    padding-right: 4pt;
+    position: relative;
+    z-index: 1;
+}
+
+/* Dotted leader line */
+.toc-link::before {
+    content: "" !important;
+    position: absolute;
+    bottom: 0.3em;
+    width: 100%;
+    border-bottom: 1pt dotted #bdc3c7;
+    z-index: 0;
+}
+
+/* Page number using target-counter */
+.toc-link::after {
+    content: target-counter(attr(href), page) !important;
+    float: right;
+    background: white !important;
+    padding-left: 4pt;
+    font-weight: bold;
+    color: #3498db !important;
+    position: relative;
+    z-index: 1;
+}
+
+/* Section Divider Styling */
+.section-divider {
+    page-break-before: right; /* Force to start on right-hand (odd) page */
+    page-break-after: always;
+    height: 9in;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+/* Reset page counter on first section divider */
+.section-divider:first-of-type {
+    counter-reset: page 1;
+}
+
+.section-content h1 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 36pt;
+    font-weight: bold;
+    color: #3498db;
+    border-bottom: 4pt solid #3498db;
+    padding-bottom: 16pt;
+    display: inline-block;
+}
+
+/* Recipe Page Styling */
+.recipe-page {
+    page-break-before: always;
+    page-break-after: always;
+}
+
+.recipe-page .recipe-header h1 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 20pt;
+    font-weight: bold;
+    margin-bottom: 6pt;
+    color: #2c3e50;
+}
+
+.recipe-page .recipe-author {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 11pt;
+    font-style: italic;
+    color: #7f8c8d;
+    margin-bottom: 12pt;
+}
+
+/* Override print.css for PDF-specific adjustments */
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.3;
+    color: #000;
+}
+
+/* Recipe content styling - matches print.css but outside @media print */
+/* Instructions with blue circles */
+.instruction-list {
+    counter-reset: step-counter;
+    list-style: none !important;
+    margin-left: 0 !important;
+    margin-top: 2pt;
+    margin-bottom: 4pt;
+    padding-left: 0 !important;
+}
+
+.instruction-list li {
+    counter-increment: step-counter;
+    padding-left: 28pt !important;
+    margin-left: 0 !important;
+    margin-top: 7pt;
+    margin-bottom: 7pt;
+    page-break-inside: avoid;
+    line-height: 1.3;
+    position: relative !important;
+}
+
+.instruction-list li:before {
+    content: counter(step-counter) !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    background: #3498db !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color: white !important;
+    font-weight: bold !important;
+    width: 18pt !important;
+    height: 18pt !important;
+    border-radius: 9pt !important;
+    display: block !important;
+    font-size: 10pt !important;
+    text-align: center !important;
+    line-height: 18pt !important;
+}
+
+/* Ingredients with blue bullets */
+.ingredient-list {
+    list-style: none !important;
+    margin-left: 0 !important;
+    margin-top: 2pt;
+    margin-bottom: 4pt;
+    padding-left: 0 !important;
+}
+
+.ingredient-list li {
+    padding-left: 12pt !important;
+    margin-left: 0 !important;
+    margin-bottom: 0;
+    line-height: 1;
+    position: relative !important;
+}
+
+.ingredient-list li:before {
+    content: "▪" !important;
+    color: #3498db !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    font-weight: bold !important;
+    position: absolute !important;
+    left: 0 !important;
+    display: inline !important;
+}

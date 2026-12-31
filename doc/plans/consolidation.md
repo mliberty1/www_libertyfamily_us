@@ -8,7 +8,7 @@ own, and the old sites keep running until their redirect flips.
 |-------|---------------------------------------------------|---------|
 | 0     | Baseline site and push-to-deploy                  | Done    |
 | 1     | Users, login, groups, email, admin                | Done    |
-| 2     | Cookbook moves to `/cookbook`                     | Planned |
+| 2     | Cookbook moves to `/cookbook`                     | Done    |
 | 3     | Bowl pool moves to `/bowl`, gains seasons         | Planned |
 | 4     | Game scores at `/games` (Oh Hell, Hearts, others) | Planned |
 | 5     | Gift exchanges at `/exchange`                     | Planned |
@@ -89,6 +89,8 @@ search, PDF export. Recipe rows keep their ids; their user references are
 remapped to the merged users. Editing requires membership of the Cookbook
 group. `cookbook.libertyfamily.us/*` then redirects to
 `www.libertyfamily.us/cookbook/*`, including old login links.
+
+The cutover steps are in [cookbook](../cookbook.md).
 
 ## Stage 3: bowl pool
 

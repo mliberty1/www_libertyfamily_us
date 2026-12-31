@@ -1,4 +1,5 @@
 import pytest
+from flask_migrate import upgrade
 
 from family import create_app
 from family.models import User, db
@@ -19,7 +20,7 @@ def app(tmp_path):
         'EMAIL_FROM': 'Family <family@example.com>',
     })
     with app.app_context():
-        db.create_all()
+        upgrade()  # the real schema, including the hand-written cookbook SQL
         yield app
         db.session.remove()
 

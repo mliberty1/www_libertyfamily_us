@@ -47,6 +47,16 @@ and run `sudo systemctl restart family` once.
 Do not set `FLASK_ENV=development` on edge; it enables a fallback
 `SECRET_KEY`.
 
+## Native libraries
+
+The cookbook's PDF export uses WeasyPrint, which needs pango and harfbuzz:
+
+```bash
+sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+```
+
+Without them the site still runs; only the PDF download reports an error.
+
 ## First-time setup on edge
 
 The `family` user and `/var/family/env` already exist.

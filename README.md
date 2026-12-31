@@ -3,9 +3,8 @@
 The Liberty family website: one Flask application with shared user
 management and one blueprint per sub-application.
 
-Planned sub-applications: cookbook, bowl pool, game scores, and gift
-exchanges. They currently live in separate repos (`family_cookbook`,
-`bowl_pool`, `oh_hell`) and move here in stages.
+The cookbook lives here. The bowl pool, game scores, and gift exchanges
+follow in stages; see [the plan](doc/plans/consolidation.md).
 
 This repo is public. Family names, email addresses, and exchange history
 belong in the database, never in the repo.
@@ -20,6 +19,7 @@ venv/bin/flask --app wsgi db upgrade
 venv/bin/flask --app wsgi users add "Your Name" you@example.com --admin
 venv/bin/flask --app wsgi run
 venv/bin/python -m pytest
+node tests/js/test_scaler.js
 ```
 
 ## Layout
@@ -33,10 +33,11 @@ venv/bin/python -m pytest
 | `family/mail.py`    | Mailgun sender with per-person templates          |
 | `family/cli.py`     | `flask users ...` commands and importers          |
 | `family/core.py`    | Landing page, `/healthz`, `/webhook/update`       |
+| `family/cookbook/`  | The cookbook: recipes, search, history, PDF       |
 | `migrations/`       | Alembic schema migrations                         |
 | `wsgi.py`           | gunicorn entry point (`wsgi:app`)                 |
 | `deploy/`           | systemd unit and start script for edge            |
-| `doc/`              | Users, deployment, and the consolidation plan     |
+| `doc/`              | Users, cookbook, deployment, consolidation plan   |
 | `tests/`            | pytest suite                                      |
 
 After changing a model, generate a migration and review it:
