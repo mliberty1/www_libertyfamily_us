@@ -3,8 +3,8 @@
 The Liberty family website: one Flask application with shared user
 management and one blueprint per sub-application.
 
-The cookbook, the bowl pool, and the games live here. Gift exchanges
-follow in stages; see [the plan](doc/plans/consolidation.md).
+The cookbook, the bowl pool, the games, and the gift exchanges live
+here. [The plan](doc/plans/consolidation.md) records how they moved.
 
 This repo is public. Family names, email addresses, and exchange history
 belong in the database, never in the repo.
@@ -36,6 +36,7 @@ node tests/js/test_scaler.js
 | `family/cookbook/`  | The cookbook: recipes, search, history, PDF       |
 | `family/bowl/`      | The bowl pool: picks, scoreboard, live scores     |
 | `family/games/`     | Scorecards (Oh Hell) and the game history         |
+| `family/exchange/`  | Gift exchanges: who has whom, limits, the draw    |
 | `tools/`            | `fetch_bowl_odds.py` builds a season's games file |
 | `migrations/`       | Alembic schema migrations                         |
 | `wsgi.py`           | gunicorn entry point (`wsgi:app`)                 |

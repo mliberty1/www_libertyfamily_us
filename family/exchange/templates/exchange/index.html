@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Gift exchanges - Family{% endblock %}
+{% block content %}
+<h1>Gift exchanges {{ year }}</h1>
+{% if current_user.is_admin %}
+<nav class="subnav"><a href="{{ url_for('exchange.admin_index') }}">Set up and draw</a></nav>
+{% endif %}
+{% if assignments %}
+{% include "exchange/_mine.html" %}
+{% elif not circles %}
+<p>You are not in a gift exchange. If that is wrong, ask whoever runs it.</p>
+{% elif nothing_drawn %}
+<p>Names for {{ year }} have not been drawn yet. They will show here when they are.</p>
+{% else %}
+<p>You have no one for {{ year }}.</p>
+{% endif %}
+
+{% if circles %}
+<h2>Everyone's names</h2>
+<ul class="apps">
+    {% for circle in circles %}{% for exchange in circle.exchanges %}
+    <li><a href="{{ url_for('exchange.exchange_list', exchange_id=exchange.id) }}">
+        <strong>{{ exchange.title }}</strong>
+        <span>Who has whom, this year and before.</span>
+    </a></li>
+    {% endfor %}{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

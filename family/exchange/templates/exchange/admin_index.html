@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Gift exchanges - Admin - Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Gift exchanges</h1>
+{% include "admin/_nav.html" %}
+<p class="hint">A circle is one side of the family. Its exchanges are drawn together, so nobody
+   gets the same person twice in a year.</p>
+
+{% for circle in circles %}
+<h2>{{ circle.name }}</h2>
+<table>
+    <tr><th>Exchange</th><th>Usual limits</th><th></th></tr>
+    {% for exchange in circle.exchanges %}
+    <tr>
+        <td><a href="{{ url_for('exchange.exchange_list', exchange_id=exchange.id) }}">{{ exchange.name }}</a></td>
+        <td>
+            <form method="post" class="inline" action="{{ url_for('exchange.admin_exchange', exchange_id=exchange.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                $ <input name="dollar_limit" size="4" inputmode="numeric" value="{{ exchange.dollar_limit or '' }}" aria-label="Dollar limit">
+                <input name="item_limit" size="3" inputmode="numeric" value="{{ exchange.item_limit or '' }}" aria-label="Item limit"> items
+                <input name="note" class="note" maxlength="200" value="{{ exchange.note or '' }}" placeholder="Note shown to everyone" aria-label="Note">
+                <button type="submit" class="quiet">Save</button>
+            </form>
+        </td>
+        <td><a href="{{ url_for('exchange.admin_import', exchange_id=exchange.id) }}">Enter earlier years</a></td>
+    </tr>
+    {% endfor %}
+</table>
+<p>Years:
+    {% for y in circle.years() %}<a href="{{ url_for('exchange.admin_year', circle_id=circle.id, year=y) }}">{{ y }}</a>{{ ', ' if not loop.last }}{% else %}none yet{% endfor %}</p>
+<form method="post" class="inline" action="{{ url_for('exchange.admin_setup', circle_id=circle.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input name="year" size="5" inputmode="numeric" value="{{ year }}" aria-label="Year">
+    <button type="submit">Set up this year</button>
+</form>
+<details>
+    <summary>Add an exchange to {{ circle.name }}</summary>
+    <form method="post" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="circle_id" value="{{ circle.id }}">
+        <label>Name <span class="hint">such as Gifts or Stockings</span>
+            <input name="name" maxlength="60" required></label>
+        <label>Dollar limit <input name="dollar_limit" inputmode="numeric"></label>
+        <label>Item limit <span class="hint">leave empty for none</span>
+            <input name="item_limit" inputmode="numeric"></label>
+        <label>Note shown to everyone <input name="note" maxlength="200"></label>
+        <button type="submit">Add exchange</button>
+    </form>
+</details>
+{% endfor %}
+
+<h2>Add a circle</h2>
+<form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Name <span class="hint">one side of the family</span>
+        <input name="name" maxlength="60" required></label>
+    <button type="submit">Add circle</button>
+</form>
+{% endblock %}

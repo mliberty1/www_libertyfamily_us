@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ exchange.title }} - Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>{{ exchange.title }}</h1>
+<nav class="subnav">
+    <a href="{{ url_for('exchange.index') }}">Gift exchanges</a>
+    {% if current_user.is_admin %}
+    <a href="{{ url_for('exchange.admin_import', exchange_id=exchange.id) }}">Enter earlier years</a>
+    {% endif %}
+</nav>
+{% if current %}
+<p class="give-limits">
+    {% if current.dollar_limit %}<span><strong>${{ current.dollar_limit }}</strong> limit</span>{% endif %}
+    {% if current.item_limit %}<span><strong>{{ current.item_limit }}</strong> item{{ '' if current.item_limit == 1 else 's' }} at most</span>{% endif %}
+</p>
+{% if current.note %}<p class="hint">{{ current.note }}</p>{% endif %}
+{% endif %}
+{% if years %}
+<table class="who-has-whom">
+    <tr><th>Giver</th>
+        {% for entry in years | reverse %}<th class="{{ 'now' if entry == current }}">{{ entry.year }}</th>{% endfor %}</tr>
+    {% for giver in givers %}
+    <tr class="{{ 'me' if giver.id == current_user.id }}">
+        <th>{{ names[giver.id] }}</th>
+        {% for entry in years | reverse %}
+        <td class="{{ 'now' if entry == current }}">{{ names.get(pairs[entry.id].get(giver.id), '') }}</td>
+        {% endfor %}
+    </tr>
+    {% endfor %}
+</table>
+{% else %}
+<p>Nothing has been published for this exchange yet.</p>
+{% endif %}
+{% endblock %}

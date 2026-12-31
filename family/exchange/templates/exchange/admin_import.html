@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Enter earlier years - {{ exchange.title }} - Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Enter earlier years: {{ exchange.title }}</h1>
+{% include "admin/_nav.html" %}
+<form method="post" class="stack wide-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if grid %}
+    <input type="hidden" name="confirmed" value="1">
+    <textarea name="grid" hidden>{{ text }}</textarea>
+    <p>Found {{ grid | length }} year{{ '' if grid | length == 1 else 's' }}:
+       {{ grid.keys() | sort | join(', ') }}. Check who each name is, then enter them.</p>
+    <table>
+        <tr><th>Name in the list</th><th>Person</th></tr>
+        {% for name in sheet_names %}
+        <tr>
+            <td>{{ name }}</td>
+            <td><select name="person-{{ loop.index0 }}" aria-label="Person for {{ name }}">
+                <option value="">Choose</option>
+                {% for user in everyone %}
+                <option value="{{ user.id }}" {{ 'selected' if matches[name] and matches[name].id == user.id }}>{{ user.name }}{{ ' (' ~ user.nickname ~ ')' if user.nickname }}</option>
+                {% endfor %}
+                <option value="new">Someone no longer on the site: keep the name only</option>
+            </select></td>
+        </tr>
+        {% endfor %}
+    </table>
+    <label class="check"><input type="checkbox" name="replace" value="1"> Replace years that already have names</label>
+    <button type="submit">Enter these years</button>
+    <a href="{{ url_for('exchange.admin_import', exchange_id=exchange.id) }}">Start over</a>
+    {% else %}
+    <p>Copy the table from the spreadsheet, from the row with the years down to the last giver,
+       and paste it here. The first column is the giver; each year's column is who they had.
+       Years entered this way are published straight away, including future years of a fixed
+       rotation.</p>
+    <textarea name="grid" rows="16" required placeholder="Giver&#9;2024&#9;2025&#10;Pat&#9;Sam&#9;Kim">{{ text }}</textarea>
+    <button type="submit">Read the table</button>
+    {% endif %}
+</form>
+{% endblock %}

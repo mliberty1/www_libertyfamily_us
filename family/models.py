@@ -97,6 +97,15 @@ class User(db.Model):
         return self.issue_token()
 
 
+def short_names(users):
+    """{user_id: name}: the nickname or name, but the full name for anyone
+    whose short name is shared with someone else in the list."""
+    users = list(users)
+    short = [user.display_name for user in users]
+    return {user.id: name if short.count(name) == 1 else user.name
+            for user, name in zip(users, short)}
+
+
 class LoginToken(db.Model):
     """A personal login link. Stored as-is so it can be shown and emailed."""
     __tablename__ = 'login_tokens'

@@ -17,8 +17,8 @@ APPS = (
            'Pick the college bowl games against the spread.'),
     SubApp('games', 'Games', '/games/',
            'Scorecards, starting with Oh Hell, and the family game history.'),
-    SubApp('exchange', 'Gift Exchanges', '',
-           'Who has whom for gifts and stockings. Coming soon.'),
+    SubApp('exchange', 'Gift Exchanges', '/exchange/',
+           'Who you have for gifts and stockings, and the limits.'),
 )
 
 APP_KEYS = tuple(a.key for a in APPS)

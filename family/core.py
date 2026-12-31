@@ -10,6 +10,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect,
 
 from .apps import APPS
 from .auth import login_required
+from .exchange import home_summary
 from .models import STATUSES, Group, db
 
 bp = Blueprint('core', __name__)
@@ -26,7 +27,8 @@ def index():
         for group in Group.query.order_by(Group.year.desc(), Group.name):
             if group.self_service or group.id in mine:
                 groups.append((group, mine.get(group.id)))
-    return render_template('index.html', apps=APPS, groups=groups)
+    exchange = home_summary(g.user) if g.user else None
+    return render_template('index.html', apps=APPS, groups=groups, exchange=exchange)
 
 
 @bp.route('/groups/<int:group_id>/membership', methods=['POST'])

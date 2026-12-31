@@ -1,0 +1,17 @@
+{# The signed-in person's assignments: who they have and the limits. #}
+<div class="gives">
+    {% for a in assignments %}
+    {% set entry = a.exchange_year %}
+    <section class="give">
+        <p class="give-what">{{ entry.title }}</p>
+        <p class="give-who">You have <strong>{{ a.receiver.display_name }}</strong></p>
+        {% if entry.dollar_limit or entry.item_limit %}
+        <p class="give-limits">
+            {% if entry.dollar_limit %}<span><strong>${{ entry.dollar_limit }}</strong> limit</span>{% endif %}
+            {% if entry.item_limit %}<span><strong>{{ entry.item_limit }}</strong> item{{ '' if entry.item_limit == 1 else 's' }} at most</span>{% endif %}
+        </p>
+        {% endif %}
+        {% if entry.note %}<p class="hint">{{ entry.note }}</p>{% endif %}
+    </section>
+    {% endfor %}
+</div>

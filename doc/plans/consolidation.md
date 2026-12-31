@@ -11,7 +11,7 @@ own, and the old sites keep running until their redirect flips.
 | 2     | Cookbook moves to `/cookbook`                     | Done    |
 | 3     | Bowl pool moves to `/bowl`, gains seasons         | Done    |
 | 4     | Game scores at `/games` (Oh Hell, Hearts, others) | Partly  |
-| 5     | Gift exchanges at `/exchange`                     | Planned |
+| 5     | Gift exchanges at `/exchange`                     | Done    |
 | 6     | Retire the old sites and repos                    | Planned |
 
 ## Decisions
@@ -137,6 +137,10 @@ authoritative record of who has whom.
 - **Engle side** (gifts): the existing fixed four-year rotation,
   entered as stored assignments.
 - History from 2014 on is imported so the recency rules have data.
+
+Done; see [exchange](../exchange.md). History and the fixed rotation are
+pasted in by an admin on the site, since names do not belong in the repo.
+The draw is a weighted random walk over complete valid assignments.
 
 ## Stage 6: retire the old sites
 

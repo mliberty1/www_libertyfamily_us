@@ -88,3 +88,24 @@ table.rounds td { white-space: nowrap; font-variant-numeric: tabular-nums; }
 table.rounds td strong { float: right; margin-left: 0.75rem; }
 table.rounds .made { color: var(--accent); }
 table.rounds .missed { color: #c0392b; }
+
+/* Gift exchanges: who you have, impossible to miss */
+.gives { display: grid; gap: 1rem; margin: 0 0 1rem; }
+.give { border: 2px solid var(--accent); border-radius: 0.6rem; padding: 1rem 1.25rem; }
+.give p { margin: 0; }
+.give-what { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.give-who { font-size: 1.6rem; line-height: 1.3; margin: 0.2rem 0 0.6rem !important; }
+.give-who strong { color: var(--accent); }
+.give-limits { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin: 0 0 0.5rem; }
+.give-limits span { border: 1px solid var(--rule); border-radius: 0.4rem; padding: 0.25rem 0.7rem; }
+.give-limits strong { font-size: 1.25rem; }
+table.who-has-whom th, table.who-has-whom td { white-space: nowrap; }
+table.who-has-whom .now { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
+table.who-has-whom tr.me th { color: var(--accent); }
+form.inline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+form.inline input:not([type=checkbox]):not([type=radio]) { width: auto; }
+form.inline input.note { flex: 1 1 14rem; }
+table.assign { max-width: 32rem; margin-bottom: 0.75rem; }
+.wide-stack { max-width: none; }
+details { margin: 0.75rem 0; }
+summary { cursor: pointer; font-weight: 600; }

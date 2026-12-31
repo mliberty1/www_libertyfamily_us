@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ circle.name }} {{ year }} - Gift exchanges - Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>{{ circle.name }} {{ year }}</h1>
+{% include "admin/_nav.html" %}
+
+{% if no_home %}
+<p class="flash error">No household set for {{ no_home | join(', ') }}. Without one, the draw cannot
+   keep a person from getting their spouse. Set it on each person's page.</p>
+{% endif %}
+
+{% set unpublished = entries | rejectattr('is_published') | list %}
+{% if unpublished %}
+<form method="post" action="{{ url_for('exchange.admin_draw', circle_id=circle.id, year=year) }}"
+      {% if unpublished | selectattr('assignments') | list %}onsubmit="return confirm('Replace the names already drawn?')"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Draw names for {{ unpublished | map(attribute='exchange.name') | join(' and ') }}</button>
+    <span class="hint">Nobody else sees the result until you publish it.</span>
+</form>
+{% endif %}
+
+{% if check %}
+{% if check.covered %}
+<p class="flash">One couple has both people of another:
+    {% for giver, receiver in check.covered %}{{ check.homes.get(giver, '?') }} have {{ check.homes.get(receiver, '?') }}{{ '; ' if not loop.last }}{% endfor %}.
+    The draw avoids this when it can; draw again if you would rather not have it.</p>
+{% else %}
+<p class="hint">No couple has both people of another couple.</p>
+{% endif %}
+{% endif %}
+
+{% for entry in entries %}
+<h2>{{ entry.exchange.name }}
+    {% if entry.status == PUBLISHED %}<span class="pill in">Published</span>
+    {% elif entry.status == DRAFT %}<span class="pill out">Drawn, not published</span>
+    {% else %}<span class="pill">Not drawn</span>{% endif %}</h2>
+
+<form method="post" class="inline" action="{{ url_for('exchange.admin_year_save', year_id=entry.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    $ <input name="dollar_limit" size="4" inputmode="numeric" value="{{ entry.dollar_limit or '' }}" aria-label="Dollar limit">
+    <input name="item_limit" size="3" inputmode="numeric" value="{{ entry.item_limit or '' }}" aria-label="Item limit"> items
+    <input name="note" class="note" maxlength="200" value="{{ entry.note or '' }}" placeholder="Note shown to everyone" aria-label="Note">
+    <button type="submit" name="action" value="limits" class="quiet">Save limits</button>
+</form>
+
+{% set people = entry.participants() %}
+<p>{{ people | length }} taking part{% if people %}: {% for user in people %}{{ names[user.id] }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.
+   {% if entry.group %}<a href="{{ url_for('admin.group_detail', group_id=entry.group.id) }}">Change who is in</a>
+   {% if entry.group.self_service %}<span class="hint">People can also opt in or out on the front page until you publish.</span>{% endif %}
+   {% endif %}</p>
+
+{% set pairs = entry.pairs() %}
+{% set rows = (people | map(attribute='id') | list) + (pairs.keys() | reject('in', people | map(attribute='id') | list) | list) %}
+<details {{ 'open' if pairs }}>
+    <summary>{{ 'Who has whom' if pairs else 'Enter the names by hand' }}</summary>
+    <form method="post" action="{{ url_for('exchange.admin_year_save', year_id=entry.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <table class="assign">
+            <tr><th>Giver</th><th>Has</th></tr>
+            {% for giver_id in rows + [0] %}
+            <tr>
+                <td>{% if giver_id %}<input type="hidden" name="giver" value="{{ giver_id }}">{{ names[giver_id] }}
+                    {% else %}<select name="giver" aria-label="Another giver"><option value="">Add a giver</option>
+                        {% for user in everyone if user.id not in rows %}<option value="{{ user.id }}">{{ names[user.id] }}</option>{% endfor %}</select>{% endif %}</td>
+                <td><select name="receiver" aria-label="Has">
+                    <option value="0"></option>
+                    {% for user in everyone if user.is_active or user.id == pairs.get(giver_id) %}
+                    <option value="{{ user.id }}" {{ 'selected' if pairs.get(giver_id) == user.id }}>{{ names[user.id] }}</option>
+                    {% endfor %}</select></td>
+            </tr>
+            {% endfor %}
+        </table>
+        <button type="submit" name="action" value="assign" class="quiet">Save these names</button>
+    </form>
+</details>
+
+<form method="post" class="inline" action="{{ url_for('exchange.admin_year_save', year_id=entry.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if entry.status == PUBLISHED %}
+    <button type="submit" name="action" value="unpublish" class="quiet">Take back (hide from everyone)</button>
+    {% else %}
+    {% if pairs %}<button type="submit" name="action" value="publish">Publish {{ entry.exchange.name }}</button>{% endif %}
+    <button type="submit" name="action" value="delete" class="quiet"
+            onclick="return confirm('Remove {{ entry.exchange.name }} {{ year }} and any names drawn for it?')">Remove this year</button>
+    {% endif %}
+</form>
+{% endfor %}
+{% endblock %}

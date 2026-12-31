@@ -1,0 +1,435 @@
+"""Gift exchanges: who has whom, with the spending limits.
+
+Each person sees their own assignments, and can open the full list for the
+circles they take part in. Admins set up a year, draw names, and publish.
+See doc/exchange.md.
+"""
+import random
+import re
+from datetime import date
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+from ..auth import admin_required, login_required
+from ..models import STATUS_IN, Membership, User, db, short_names
+from ..validate import clean_text
+from .draw import Draw, DrawError
+from .models import DRAFT, PUBLISHED, SETUP, Assignment, Circle, Exchange, ExchangeYear
+
+bp = Blueprint('exchange', __name__, url_prefix='/exchange', template_folder='templates')
+
+
+def this_year():
+    return date.today().year
+
+
+# --- What a person sees ---------------------------------------------------------
+
+def my_assignments(user, year=None):
+    """The user's published assignments for a year, as Assignment rows."""
+    return (Assignment.query.join(ExchangeYear).join(Exchange)
+            .filter(Assignment.giver_id == user.id, ExchangeYear.year == (year or this_year()),
+                    ExchangeYear.status == PUBLISHED)
+            .order_by(Exchange.circle_id, Exchange.id).all())
+
+
+def my_circles(user):
+    """Circles the user may look at: all for an admin, else those they have
+    given or received in, or are signed up for."""
+    circles = Circle.query.order_by(Circle.name).all()
+    if user.is_admin:
+        return circles
+    involved = {row[0] for row in db.session.query(Exchange.circle_id).join(ExchangeYear)
+                .join(Assignment).filter(db.or_(Assignment.giver_id == user.id,
+                                                Assignment.receiver_id == user.id))}
+    involved |= {row[0] for row in db.session.query(Exchange.circle_id).join(ExchangeYear)
+                 .join(Membership, Membership.group_id == ExchangeYear.group_id)
+                 .filter(Membership.user_id == user.id, Membership.status == STATUS_IN)}
+    return [circle for circle in circles if circle.id in involved]
+
+
+def home_summary(user):
+    """For the site's front page: this year's assignments, and whether the
+    user has anything to look at under Gift Exchanges."""
+    return {'year': this_year(), 'assignments': my_assignments(user),
+            'has_circles': bool(my_circles(user))}
+
+
+@bp.route('/')
+@login_required
+def index():
+    year = this_year()
+    circles = my_circles(g.user)
+    waiting = [entry for circle in circles for exchange in circle.exchanges
+               for entry in [exchange.year(year)]
+               if entry is None or not entry.is_published]
+    return render_template('exchange/index.html', year=year, circles=circles,
+                           assignments=my_assignments(g.user, year),
+                           nothing_drawn=bool(circles) and len(waiting) == sum(
+                               len(circle.exchanges) for circle in circles))
+
+
+@bp.route('/<int:exchange_id>')
+@login_required
+def exchange_list(exchange_id):
+    """Everyone's assignments, year by year, like the old spreadsheet."""
+    exchange = db.get_or_404(Exchange, exchange_id)
+    if exchange.circle not in my_circles(g.user):
+        abort(403)
+    years = [entry for entry in exchange.years if entry.is_published]
+    people = {a.giver for entry in years for a in entry.assignments}
+    people |= {a.receiver for entry in years for a in entry.assignments}
+    names = short_names(people)
+    current = next((entry for entry in years if entry.year == this_year()), None)
+    # Givers of the newest year first, then people who only gave in the past.
+    newest = years[-1].pairs() if years else {}
+    givers = sorted({a.giver for entry in years for a in entry.assignments},
+                    key=lambda user: (user.id not in newest, names[user.id]))
+    return render_template('exchange/list.html', exchange=exchange, years=years, givers=givers,
+                           names=names, current=current,
+                           pairs={entry.id: entry.pairs() for entry in years})
+
+
+# --- Admin: set up, draw, publish ---------------------------------------------------
+
+def _whole_number(field, required=False):
+    text = (request.form.get(field) or '').strip().lstrip('$')
+    if not text:
+        if required:
+            raise ValueError(f'{field.replace("_", " ")} is required')
+        return None
+    if not text.isdigit() or not 0 < int(text) < 100000:
+        raise ValueError(f'{field.replace("_", " ")} must be a whole number')
+    return int(text)
+
+
+def _apply_limits(target):
+    """Copy the posted limits onto an Exchange or ExchangeYear."""
+    target.dollar_limit = _whole_number('dollar_limit')
+    target.item_limit = _whole_number('item_limit')
+    target.note = clean_text(request.form.get('note'), 200) or None
+
+
+@bp.route('/admin', methods=['GET', 'POST'])
+@admin_required
+def admin_index():
+    if request.method == 'POST':
+        try:
+            name = clean_text(request.form.get('name'), 60)
+            if not name:
+                raise ValueError('a name is required')
+            circle_id = request.form.get('circle_id', type=int)
+            if circle_id:
+                circle = db.get_or_404(Circle, circle_id)
+                if any(e.name.lower() == name.lower() for e in circle.exchanges):
+                    raise ValueError(f'{circle.name} already has {name}')
+                exchange = Exchange(circle=circle, name=name)
+                _apply_limits(exchange)
+                db.session.add(exchange)
+            else:
+                if Circle.query.filter(db.func.lower(Circle.name) == name.lower()).first():
+                    raise ValueError(f'{name} already exists')
+                db.session.add(Circle(name=name))
+            db.session.commit()
+            flash(f'Added {name}.', 'success')
+        except ValueError as ex:
+            db.session.rollback()
+            flash(f'Not saved: {ex}.', 'error')
+        return redirect(url_for('exchange.admin_index'))
+    return render_template('exchange/admin_index.html', year=this_year(),
+                           circles=Circle.query.order_by(Circle.name).all())
+
+
+@bp.route('/admin/exchanges/<int:exchange_id>', methods=['POST'])
+@admin_required
+def admin_exchange(exchange_id):
+    """Change the usual limits. Years already set up keep their own."""
+    exchange = db.get_or_404(Exchange, exchange_id)
+    try:
+        _apply_limits(exchange)
+        db.session.commit()
+        flash(f'Saved the usual limits for {exchange.title}.', 'success')
+    except ValueError as ex:
+        db.session.rollback()
+        flash(f'Not saved: {ex}.', 'error')
+    return redirect(url_for('exchange.admin_index'))
+
+
+def _circle_year(circle, year):
+    """[ExchangeYear] of a circle for one year, in exchange order."""
+    return [entry for exchange in circle.exchanges for entry in [exchange.year(year)] if entry]
+
+
+@bp.route('/admin/circles/<int:circle_id>/setup', methods=['POST'])
+@admin_required
+def admin_setup(circle_id):
+    """Start a year: copy the usual limits and last time's givers."""
+    circle = db.get_or_404(Circle, circle_id)
+    year = request.form.get('year', type=int)
+    if not year or not 2000 <= year <= 2200:
+        flash('Not set up: enter a year.', 'error')
+        return redirect(url_for('exchange.admin_index'))
+    for exchange in circle.exchanges:
+        entry = exchange.year(year)
+        if entry is None:
+            entry = ExchangeYear(exchange=exchange, year=year, dollar_limit=exchange.dollar_limit,
+                                 item_limit=exchange.item_limit, note=exchange.note)
+            db.session.add(entry)
+        # A year that already has names (a fixed rotation, or history) is
+        # complete as it stands: its givers are its participants.
+        if entry.group is None and not entry.assignments:
+            group = entry.ensure_group()
+            db.session.flush()
+            earlier = [e for e in exchange.years if e.year < year and e.assignments]
+            if earlier and not group.memberships:
+                for user in earlier[-1].participants():
+                    if user.is_active:
+                        group.set_status(user, STATUS_IN)
+    db.session.commit()
+    return redirect(url_for('exchange.admin_year', circle_id=circle.id, year=year))
+
+
+@bp.route('/admin/circles/<int:circle_id>/<int:year>')
+@admin_required
+def admin_year(circle_id, year):
+    circle = db.get_or_404(Circle, circle_id)
+    entries = _circle_year(circle, year)
+    if not entries:
+        abort(404)
+    everyone = User.query.order_by(User.name).all()
+    names = short_names(everyone)
+    check = None
+    if any(entry.assignments for entry in entries):
+        draw, assignment = _draw_for(circle, year, entries, only_unpublished=False)
+        check = {'covered': draw.couples_covered(assignment), 'homes': _home_names(entries)}
+    no_home = sorted({names[user.id] for entry in entries for user in entry.participants()
+                      if user.household_id is None})
+    return render_template('exchange/admin_year.html', circle=circle, year=year, entries=entries,
+                           everyone=everyone, names=names, check=check, no_home=no_home,
+                           SETUP=SETUP, DRAFT=DRAFT, PUBLISHED=PUBLISHED)
+
+
+def _home_names(entries):
+    return {user.household_id: user.household.name for entry in entries
+            for user in entry.participants() if user.household}
+
+
+def _history(circle, year):
+    """Earlier assignments of the circle as (exchange_id, giver, receiver, age),
+    with age counted in years that were actually drawn."""
+    history, age = [], 0
+    for past in (y for y in circle.years() if y < year):       # newest first
+        entries = [entry for entry in _circle_year(circle, past)
+                   if entry.is_published and entry.assignments]
+        for entry in entries:
+            history += [(entry.exchange_id, a.giver_id, a.receiver_id, age)
+                        for a in entry.assignments]
+        age += bool(entries)
+    return history
+
+
+def _draw_for(circle, year, entries, only_unpublished=True, rng=None):
+    """(Draw, current assignment) for the circle's year. Published exchanges
+    are left out of the draw when only_unpublished."""
+    drawn = [entry for entry in entries if not (only_unpublished and entry.is_published)]
+    participants = {entry.exchange_id: [user.id for user in entry.participants()]
+                    for entry in drawn}
+    household = {user.id: user.household_id for entry in entries for user in entry.participants()
+                 if user.household_id is not None}
+    history = _history(circle, year)
+    # An exchange already published this year still rules out its pairs.
+    history += [(entry.exchange_id, a.giver_id, a.receiver_id, 0)
+                for entry in entries if entry not in drawn for a in entry.assignments]
+    draw = Draw(participants, household, history, rng)
+    return draw, {entry.exchange_id: entry.pairs() for entry in entries}
+
+
+@bp.route('/admin/circles/<int:circle_id>/<int:year>/draw', methods=['POST'])
+@admin_required
+def admin_draw(circle_id, year):
+    """Draw every exchange of the circle that is not yet published, together."""
+    circle = db.get_or_404(Circle, circle_id)
+    entries = [entry for entry in _circle_year(circle, year) if not entry.is_published]
+    back = redirect(url_for('exchange.admin_year', circle_id=circle.id, year=year))
+    if not entries:
+        flash('Nothing to draw: every exchange is published. Take one back first.', 'error')
+        return back
+    try:
+        for entry in entries:
+            if len(entry.participants()) < 2:
+                raise DrawError(f'{entry.title} needs at least two people')
+        draw, _ = _draw_for(circle, year, _circle_year(circle, year), rng=random.Random())
+        result = draw.run()
+    except DrawError as ex:
+        flash(f'Not drawn: {ex}.', 'error')
+        return back
+    for entry in entries:
+        entry.set_pairs(result[entry.exchange_id])
+        entry.status = DRAFT
+    db.session.commit()
+    flash('Names drawn. Nobody else can see them until you publish.', 'success')
+    return back
+
+
+@bp.route('/admin/years/<int:year_id>', methods=['POST'])
+@admin_required
+def admin_year_save(year_id):
+    """Save limits, publish or take back, or set the assignments by hand."""
+    entry = db.get_or_404(ExchangeYear, year_id)
+    action = request.form.get('action')
+    try:
+        if action == 'limits':
+            _apply_limits(entry)
+        elif action == 'publish':
+            if not entry.assignments:
+                raise ValueError('there are no assignments yet')
+            entry.status = PUBLISHED
+            if entry.group:
+                entry.group.self_service = False      # the list is now fixed
+        elif action == 'unpublish':
+            entry.status = DRAFT
+        elif action == 'assign':
+            pairs = {}
+            for giver, receiver in zip(request.form.getlist('giver', type=int),
+                                       request.form.getlist('receiver', type=int)):
+                if giver and receiver:
+                    if giver in pairs:
+                        raise ValueError('someone is listed as a giver twice')
+                    pairs[giver] = receiver
+            if len(set(pairs.values())) != len(pairs):
+                raise ValueError('two people have the same person')
+            if any(giver == receiver for giver, receiver in pairs.items()):
+                raise ValueError('someone has themselves')
+            if User.query.filter(User.id.in_(set(pairs) | set(pairs.values()))).count() != len(
+                    set(pairs) | set(pairs.values())):
+                raise ValueError('unknown person')
+            entry.set_pairs(pairs)
+            if entry.status == SETUP and pairs:
+                entry.status = DRAFT
+        elif action == 'delete':
+            if entry.is_published:
+                raise ValueError('take it back first')
+            circle_id, year = entry.exchange.circle_id, entry.year
+            db.session.delete(entry)
+            db.session.commit()
+            flash('Removed.', 'success')
+            if _circle_year(db.session.get(Circle, circle_id), year):
+                return redirect(url_for('exchange.admin_year', circle_id=circle_id, year=year))
+            return redirect(url_for('exchange.admin_index'))
+        else:
+            abort(400)
+        db.session.commit()
+        flash(f'Saved {entry.title}.', 'success')
+    except ValueError as ex:
+        db.session.rollback()
+        flash(f'Not saved: {ex}.', 'error')
+    return redirect(url_for('exchange.admin_year', circle_id=entry.exchange.circle_id,
+                            year=entry.year))
+
+
+# --- Admin: paste earlier years from the spreadsheet -------------------------------------
+
+_YEAR = re.compile(r'^(19|20)\d\d$')
+
+
+def parse_grid(text):
+    """Read a block copied from the spreadsheet: a header row holding the
+    years, then one row per giver with a recipient under each year.
+
+    Returns {year: {giver name: receiver name}}. Raises ValueError.
+    """
+    rows = [[cell.strip() for cell in re.split(r'\t|,', line)] for line in text.splitlines()]
+    header = next((i for i, row in enumerate(rows) if any(_YEAR.match(c) for c in row)), None)
+    if header is None:
+        raise ValueError('no row of years was found')
+    columns = {i: int(cell) for i, cell in enumerate(rows[header]) if _YEAR.match(cell)}
+    result = {year: {} for year in columns.values()}
+    for row in rows[header + 1:]:
+        giver = row[0] if row else ''
+        cells = {i: row[i] for i in columns if i < len(row) and row[i]}
+        if not giver or not cells:
+            if result and any(result.values()):
+                break                      # the notes under the table
+            continue
+        for i, receiver in cells.items():
+            if giver in result[columns[i]]:
+                raise ValueError(f'{giver} is listed twice')
+            result[columns[i]][giver] = receiver
+    result = {year: pairs for year, pairs in result.items() if pairs}
+    if not result:
+        raise ValueError('no givers were found under the years')
+    return result
+
+
+def _match_names(sheet_names, everyone):
+    """{sheet name: User or None} by exact name or nickname, ignoring case."""
+    index = {}
+    for user in everyone:
+        for name in {user.name, user.nickname}:
+            if name:
+                index.setdefault(name.lower(), set()).add(user)
+    return {name: next(iter(index[name.lower()])) if len(index.get(name.lower(), ())) == 1 else None
+            for name in sheet_names}
+
+
+@bp.route('/admin/exchanges/<int:exchange_id>/import', methods=['GET', 'POST'])
+@admin_required
+def admin_import(exchange_id):
+    exchange = db.get_or_404(Exchange, exchange_id)
+    everyone = User.query.order_by(User.name).all()
+    grid, matches, text = None, {}, request.form.get('grid', '')
+    if request.method == 'POST':
+        try:
+            grid = parse_grid(text)
+            sheet_names = sorted({n for pairs in grid.values() for pair in pairs.items()
+                                  for n in pair})
+            matches = _match_names(sheet_names, everyone)
+            by_id = {user.id: user for user in everyone}
+            unknown = []
+            for index, name in enumerate(sheet_names):
+                choice = request.form.get(f'person-{index}')
+                if choice == 'new':
+                    # Someone from earlier years who has no account: kept for the record.
+                    matches[name] = User(name=clean_text(name, 100), is_active=False)
+                    db.session.add(matches[name])
+                elif choice and choice.isdigit() and int(choice) in by_id:
+                    matches[name] = by_id[int(choice)]
+                if matches[name] is None:
+                    unknown.append(name)
+            if unknown or not request.form.get('confirmed'):
+                db.session.rollback()
+                if request.form.get('confirmed'):
+                    flash('Choose a person for each name that was not recognised.', 'error')
+                return render_template('exchange/admin_import.html', exchange=exchange,
+                                       everyone=everyone, grid=grid, text=text,
+                                       sheet_names=sheet_names, matches=matches)
+            if len({user for user in matches.values()}) != len(matches):
+                raise ValueError('two names were given the same person')
+            db.session.flush()
+            replace, done, skipped = bool(request.form.get('replace')), [], []
+            for year, pairs in sorted(grid.items()):
+                if len(set(pairs.values())) != len(pairs):
+                    raise ValueError(f'in {year} two people have the same person')
+                entry = exchange.year(year)
+                if entry is not None and entry.assignments and not replace:
+                    skipped.append(str(year))
+                    continue
+                if entry is None:
+                    entry = ExchangeYear(exchange=exchange, year=year, note=exchange.note,
+                                         dollar_limit=exchange.dollar_limit,
+                                         item_limit=exchange.item_limit)
+                    db.session.add(entry)
+                entry.set_pairs({matches[giver].id: matches[receiver].id
+                                 for giver, receiver in pairs.items()})
+                entry.status = PUBLISHED
+                done.append(str(year))
+            db.session.commit()
+            flash(f'Entered {", ".join(done) or "no years"}.'
+                  + (f' Left alone, already entered: {", ".join(skipped)}.' if skipped else ''),
+                  'success')
+            return redirect(url_for('exchange.exchange_list', exchange_id=exchange.id))
+        except ValueError as ex:
+            db.session.rollback()
+            flash(f'Not entered: {ex}.', 'error')
+    return render_template('exchange/admin_import.html', exchange=exchange, everyone=everyone,
+                           grid=None, text=text, sheet_names=[], matches={})

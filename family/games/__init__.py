@@ -12,7 +12,7 @@ from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_templat
                    url_for)
 
 from ..auth import login_required
-from ..models import User, db
+from ..models import User, db, short_names
 from ..validate import clean_text
 from . import oh_hell
 from .models import GamePlayer, GameResult
@@ -54,9 +54,8 @@ def family_names():
     """People offered in a scorecard's player box, as [{'id', 'name'}].
     The short name where it is unique, else the full name."""
     people = User.query.filter_by(is_active=True).order_by(User.name).all()
-    short = [person.display_name for person in people]
-    return [{'id': person.id, 'name': (name if short.count(name) == 1 else person.name)[:20]}
-            for person, name in zip(people, short)]
+    names = short_names(people)
+    return [{'id': person.id, 'name': names[person.id][:20]} for person in people]
 
 
 def recent_events():
