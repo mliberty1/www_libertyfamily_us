@@ -85,3 +85,23 @@ future years are entered.
 
 Years that already have names are left alone unless "Replace" is ticked.
 The family's names never go in this repo; they are pasted on that page.
+
+## Loading a prepared file
+
+"Load from a file" on the admin page takes one JSON file holding
+circles, exchanges, limits, and years, and enters them all at once:
+
+```json
+{"people": {"12": "Pat Example", "15": "Sam Example"},
+ "circles": [{"name": "Maple", "exchanges": [
+   {"name": "Gifts", "dollar_limit": 60, "item_limit": 4, "note": null,
+    "years": {"2026": {"12": 15, "15": 12}}}]}]}
+```
+
+People are given by their id on this site (the number in the address of
+their admin page). `people` must name everyone the file uses, and each
+name must match the person's full name here, so a file made for other
+data is refused. Circles and exchanges are found by name or created.
+Years are published at once. An exchange or year that already exists is
+left alone unless "Replace" is ticked. Nothing is entered if anything in
+the file is wrong. Such a file holds names: keep it out of this repo.

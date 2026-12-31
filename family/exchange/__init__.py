@@ -4,6 +4,7 @@ Each person sees their own assignments, and can open the full list for the
 circles they take part in. Admins set up a year, draw names, and publish.
 See doc/exchange.md.
 """
+import json
 import random
 import re
 from datetime import date
@@ -332,6 +333,115 @@ def admin_year_save(year_id):
 _YEAR = re.compile(r'^(19|20)\d\d$')
 
 
+def _enter_year(exchange, year, replace, pairs):
+    """Store {giver_id: receiver_id} as a published year. Returns False, and
+    changes nothing, when the year already has names and replace is off."""
+    if len(set(pairs.values())) != len(pairs):
+        raise ValueError(f'in {exchange.title} {year} two people have the same person')
+    if any(giver == receiver for giver, receiver in pairs.items()):
+        raise ValueError(f'in {exchange.title} {year} someone has themselves')
+    entry = exchange.year(year)
+    if entry is not None and entry.assignments and not replace:
+        return False
+    if entry is None:
+        entry = ExchangeYear(exchange=exchange, year=year, note=exchange.note,
+                             dollar_limit=exchange.dollar_limit, item_limit=exchange.item_limit)
+        db.session.add(entry)
+    entry.set_pairs(pairs)
+    entry.status = PUBLISHED
+    return True
+
+
+def _limit(value):
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value < 100000:
+        raise ValueError('a limit must be a whole number')
+    return value
+
+
+def import_file(data, replace=False):
+    """Load circles, exchanges, limits, and years from a prepared file.
+
+    {"people": {"<user id>": "<full name>"},
+     "circles": [{"name", "exchanges": [{"name", "dollar_limit", "item_limit",
+                  "note", "years": {"<year>": {"<giver id>": <receiver id>}}}]}]}
+
+    People are given by their id on this site. "people" must name everyone
+    used, and each name must match, so a file made for other data is refused.
+    Circles and exchanges are found by name or created. Returns a summary.
+    Raises ValueError; the caller rolls back.
+    """
+    try:
+        people = {int(key): name for key, name in data['people'].items()}
+        circles = data['circles']
+        users = {user.id: user for user in User.query.filter(User.id.in_(people))}
+        for user_id, name in people.items():
+            if user_id not in users or users[user_id].name != name:
+                found = users[user_id].name if user_id in users else 'nobody'
+                raise ValueError(f'person {user_id} should be {name} but is {found} here')
+        entered = skipped = 0
+        for circle_data in circles:
+            name = clean_text(circle_data['name'], 60)
+            circle = Circle.query.filter(db.func.lower(Circle.name) == name.lower()).first()
+            if circle is None:
+                circle = Circle(name=name)
+                db.session.add(circle)
+            for exchange_data in circle_data['exchanges']:
+                name = clean_text(exchange_data['name'], 60)
+                exchange = next((e for e in circle.exchanges if e.name.lower() == name.lower()),
+                                None)
+                if exchange is None:
+                    exchange = Exchange(circle=circle, name=name)
+                    db.session.add(exchange)
+                    replace_limits = True
+                else:
+                    replace_limits = replace
+                if replace_limits:
+                    exchange.dollar_limit = _limit(exchange_data.get('dollar_limit'))
+                    exchange.item_limit = _limit(exchange_data.get('item_limit'))
+                    exchange.note = clean_text(exchange_data.get('note'), 200) or None
+                db.session.flush()
+                for year, pairs in sorted(exchange_data['years'].items()):
+                    year = int(year)
+                    if not 1900 <= year <= 2200:
+                        raise ValueError(f'{year} is not a year')
+                    pairs = {int(giver): receiver for giver, receiver in pairs.items()}
+                    unknown = (set(pairs) | set(pairs.values())) - set(people)
+                    if unknown:
+                        raise ValueError(f'{exchange.title} {year} uses people the file does '
+                                         f'not name: {sorted(map(str, unknown))}')
+                    if _enter_year(exchange, year, replace, pairs):
+                        entered += 1
+                    else:
+                        skipped += 1
+    except (KeyError, TypeError, AttributeError) as ex:
+        raise ValueError(f'the file is not laid out as expected ({ex!r})') from ex
+    return {'entered': entered, 'skipped': skipped}
+
+
+@bp.route('/admin/import-file', methods=['POST'])
+@admin_required
+def admin_import_file():
+    upload = request.files.get('file')
+    try:
+        if upload is None or not upload.filename:
+            raise ValueError('choose a file')
+        try:
+            data = json.loads(upload.read(2_000_000).decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise ValueError('the file is not JSON') from None
+        summary = import_file(data, bool(request.form.get('replace')))
+        db.session.commit()
+        flash(f'Entered {summary["entered"]} years.' + (
+            f' Left {summary["skipped"]} alone that already had names.'
+            if summary['skipped'] else ''), 'success')
+    except ValueError as ex:
+        db.session.rollback()
+        flash(f'Not entered: {ex}.', 'error')
+    return redirect(url_for('exchange.admin_index'))
+
+
 def parse_grid(text):
     """Read a block copied from the spreadsheet: a header row holding the
     years, then one row per giver with a recipient under each year.
@@ -408,21 +518,9 @@ def admin_import(exchange_id):
             db.session.flush()
             replace, done, skipped = bool(request.form.get('replace')), [], []
             for year, pairs in sorted(grid.items()):
-                if len(set(pairs.values())) != len(pairs):
-                    raise ValueError(f'in {year} two people have the same person')
-                entry = exchange.year(year)
-                if entry is not None and entry.assignments and not replace:
-                    skipped.append(str(year))
-                    continue
-                if entry is None:
-                    entry = ExchangeYear(exchange=exchange, year=year, note=exchange.note,
-                                         dollar_limit=exchange.dollar_limit,
-                                         item_limit=exchange.item_limit)
-                    db.session.add(entry)
-                entry.set_pairs({matches[giver].id: matches[receiver].id
-                                 for giver, receiver in pairs.items()})
-                entry.status = PUBLISHED
-                done.append(str(year))
+                entered = _enter_year(exchange, year, replace, {
+                    matches[giver].id: matches[receiver].id for giver, receiver in pairs.items()})
+                (done if entered else skipped).append(str(year))
             db.session.commit()
             flash(f'Entered {", ".join(done) or "no years"}.'
                   + (f' Left alone, already entered: {", ".join(skipped)}.' if skipped else ''),

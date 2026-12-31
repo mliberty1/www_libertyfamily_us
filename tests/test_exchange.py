@@ -356,7 +356,7 @@ def test_enter_earlier_years(client, family, admin):
 
     # 2024 breaks the one-each rule: Bea and Cat both have Ann.
     response = client.post(url, data=dict(form, **{'person-3': 'new'}), follow_redirects=True)
-    assert b'in 2024 two people have the same person' in response.data
+    assert b'in Maple Gifts 2024 two people have the same person' in response.data
     assert ExchangeYear.query.count() == 0 and User.query.filter_by(name='Old Friend').count() == 0
 
     fixed = SHEET.replace('Cat\tAnn\tBea', 'Cat\tCal\tBea')
@@ -391,3 +391,81 @@ def test_history_makes_last_year_off_limits(client, family, admin):
     ages = {age for _, _, _, age in history}
     assert ages == {0, 1}                                     # a skipped year does not age it
     assert (family['gifts'].id, family['Ann'].id, family['Bea'].id, 0) in history
+
+
+# --- Admin: a prepared file ---------------------------------------------------------------------
+
+def history_file(family, **changes):
+    ann, art, bea, bob = (family[name] for name in NAMES[:4])
+    data = {
+        'people': {str(user.id): user.name for user in (ann, art, bea, bob)},
+        'circles': [
+            {'name': 'Maple', 'exchanges': [{
+                'name': 'Gifts', 'dollar_limit': 70, 'item_limit': 5, 'note': 'From the file',
+                'years': {'2020': {str(ann.id): bea.id, str(bea.id): ann.id},
+                          '2021': {str(ann.id): bob.id, str(bob.id): ann.id}}}]},
+            {'name': 'Birch', 'exchanges': [{
+                'name': 'Gifts', 'dollar_limit': 80, 'item_limit': None, 'note': None,
+                'years': {str(YEAR): {str(art.id): bob.id, str(bob.id): art.id}}}]}]}
+    data.update(changes)
+    return data
+
+
+def upload(client, data, **form):
+    import io
+    import json
+    body = data if isinstance(data, bytes) else json.dumps(data).encode()
+    return client.post('/exchange/admin/import-file', follow_redirects=True,
+                       data=dict(form, file=(io.BytesIO(body), 'history.json')),
+                       content_type='multipart/form-data')
+
+
+def test_load_a_prepared_file(client, family, admin, sign_in):
+    add_year(family['gifts'], 2020, NAMES[:4], family)
+    response = upload(client, history_file(family))
+    assert b'Entered 2 years. Left 1 alone that already had names.' in response.data
+    gifts = family['gifts']
+    assert (gifts.dollar_limit, gifts.note) == (60, 'Cards are welcome.')   # existing: kept
+    assert len(gifts.year(2020).pairs()) == 4
+    assert gifts.year(2021).pairs() == {family['Ann'].id: family['Bob'].id,
+                                        family['Bob'].id: family['Ann'].id}
+    assert gifts.year(2021).is_published and gifts.year(2021).dollar_limit == 60
+    birch = Circle.query.filter_by(name='Birch').one().exchanges[0]
+    assert (birch.title, birch.dollar_limit, birch.item_limit) == ('Birch Gifts', 80, None)
+
+    response = upload(client, history_file(family), replace='1')
+    assert b'Entered 3 years.' in response.data
+    assert (gifts.dollar_limit, gifts.item_limit, gifts.note) == (70, 5, 'From the file')
+    assert len(gifts.year(2020).pairs()) == 2
+    assert (Circle.query.count(), Exchange.query.count()) == (2, 3)
+
+    sign_in(family['Art'])
+    page = client.get('/').get_data(as_text=True)
+    assert f'Birch Gifts {YEAR}' in page and 'You have <strong>Bob</strong>' in page
+    assert '<strong>$80</strong> limit' in page
+    assert upload(client, history_file(family)).status_code == 403
+
+
+def test_bad_files_change_nothing(client, family, admin):
+    good = history_file(family)
+    wrong_name = history_file(family)
+    wrong_name['people'][str(family['Ann'].id)] = 'Somebody Else'
+    unnamed = history_file(family)
+    del unnamed['people'][str(family['Bob'].id)]
+    doubled = history_file(family)
+    doubled['circles'][0]['exchanges'][0]['years']['2020'][str(family['Art'].id)] = family['Bea'].id
+    bad_limit = history_file(family)
+    bad_limit['circles'][1]['exchanges'][0]['dollar_limit'] = 'eighty'
+    for data, reason in ((b'not json', b'the file is not JSON'),
+                         ({'circles': []}, b'not laid out as expected'),
+                         ([1, 2], b'not laid out as expected'),
+                         (wrong_name, b'should be Somebody Else but is Ann Example here'),
+                         (unnamed, b'uses people the file does not name'),
+                         (doubled, b'two people have the same person'),
+                         (bad_limit, b'a limit must be a whole number'),
+                         (dict(good, people={'99999': 'Nobody'}), b'but is nobody here')):
+        response = upload(client, data)
+        assert reason in response.data, reason
+        assert ExchangeYear.query.count() == 0 and Circle.query.count() == 1
+    assert b'choose a file' in client.post('/exchange/admin/import-file',
+                                           follow_redirects=True).data

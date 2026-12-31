@@ -50,6 +50,17 @@
 </details>
 {% endfor %}
 
+<h2>Load from a file</h2>
+<form method="post" enctype="multipart/form-data" class="stack"
+      action="{{ url_for('exchange.admin_import_file') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Prepared file <span class="hint">circles, limits, and years in one go; see the docs</span>
+        <input type="file" name="file" accept=".json,application/json" required></label>
+    <label class="check"><input type="checkbox" name="replace" value="1">
+        Replace limits and years that are already here</label>
+    <button type="submit">Load file</button>
+</form>
+
 <h2>Add a circle</h2>
 <form method="post" class="stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
