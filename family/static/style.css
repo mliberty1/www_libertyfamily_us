@@ -79,3 +79,12 @@ td.actions button { padding: 0.3rem 0.7rem; }
 .pill.in { border-color: var(--accent); color: var(--accent); }
 .pill.out { border-color: #c0392b; color: #c0392b; }
 @media (max-width: 40rem) { main.wide table { display: block; overflow-x: auto; } }
+
+/* Game history */
+table.standings { max-width: 24rem; }
+table.standings tr.first td { font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.rounds td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.rounds td strong { float: right; margin-left: 0.75rem; }
+table.rounds .made { color: var(--accent); }
+table.rounds .missed { color: #c0392b; }

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set game_name = game_by_key[result.game].name if result.game in game_by_key else result.game %}
+{% block title %}{{ game_name }}, {{ result.played_on.strftime('%b %-d, %Y') }} - Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>{{ game_name }}</h1>
+<nav class="subnav">
+    <a href="{{ url_for('games.history') }}">Game history</a>
+    <a href="{{ url_for('games.index') }}">Games</a>
+</nav>
+<p>{{ result.played_on.strftime('%A, %B %-d, %Y') }}
+   {%- if result.event %}, <a href="{{ url_for('games.history', event=result.event) }}">{{ result.event }}</a>{% endif %}
+   {%- if result.recorded_by %} <span class="hint">scored by {{ result.recorded_by.display_name }}</span>{% endif %}</p>
+
+<h2>Final standings</h2>
+<table class="standings">
+    {% for rank, player in result.standings() %}
+    <tr class="{{ 'first' if rank == 1 }}">
+        <td>{{ rank }}</td>
+        <td>{% if player.user_id %}<a href="{{ url_for('games.history', player=player.user_id) }}">{{ player.name }}</a>
+            {%- else %}{{ player.name }} <span class="hint">guest</span>{% endif %}</td>
+        <td class="num">{{ player.score }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+{% if rounds %}
+<h2>Round by round</h2>
+<p class="hint">Bid, tricks taken, and the running total.</p>
+<table class="rounds">
+    <tr><th>Cards</th>{% for player in result.players %}<th>{{ player.name }}</th>{% endfor %}</tr>
+    {% for cards, cells in rounds %}
+    <tr>
+        <td>{{ cards }}</td>
+        {% for bid, take, total in cells %}
+        <td><span class="{{ 'made' if bid == take else 'missed' }}">{{ bid }} / {{ take }}</span>
+            <strong>{{ total }}</strong></td>
+        {% endfor %}
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+
+{% if may_change %}
+<form method="post" action="{{ url_for('games.result_delete', result_id=result.id) }}"
+      onsubmit="return confirm('Remove this game from the history?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="quiet danger">Remove this game</button>
+</form>
+{% endif %}
+{% endblock %}

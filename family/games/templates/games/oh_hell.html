@@ -1,0 +1,1875 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: Copyright 2024-2025 Jetperch LLC
+SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Oh Hell Scorecard</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            padding: 10px;
+            background-color: #f5f5f5;
+            touch-action: manipulation;
+            margin: 0;
+        }
+
+        body.playing-mode {
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .container {
+            max-width: 100%;
+            width: 100%;
+            margin: 0 auto;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        body.playing-mode .container {
+            height: calc(100vh - 20px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #333;
+            flex-shrink: 0;
+        }
+
+        h1 {
+            font-size: 2em;
+            text-align: center;
+            flex-grow: 1;
+        }
+
+        .header-right {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 15px;
+            min-width: 140px;
+        }
+
+        .date {
+            font-size: 1em;
+            color: #666;
+            text-align: right;
+        }
+
+        .restart-btn {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            font-size: 0.9em;
+            border-radius: 5px;
+            cursor: pointer;
+            display: none;
+            white-space: nowrap;
+        }
+
+        .restart-btn.visible {
+            display: block;
+        }
+
+        .restart-btn:hover {
+            background-color: #c82333;
+        }
+
+        .summary-btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            font-size: 0.9em;
+            border-radius: 5px;
+            cursor: pointer;
+            display: none;
+            white-space: nowrap;
+        }
+
+        body.playing-mode .summary-btn {
+            display: block;
+        }
+
+        .summary-btn:hover {
+            background-color: #0056b3;
+        }
+
+        .home-link {
+            color: #007bff;
+            font-size: 1em;
+        }
+
+        body.playing-mode .home-link {
+            display: none;
+        }
+
+        .event-section {
+            margin-bottom: 20px;
+        }
+
+        .event-section input {
+            padding: 10px;
+            font-size: 1em;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            width: 300px;
+            max-width: 100%;
+        }
+
+        .save-note {
+            margin-top: 20px;
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .save-status {
+            padding: 10px 16px;
+            color: #555;
+            border-top: 1px solid #ddd;
+        }
+
+        .save-status.saved {
+            color: #155724;
+        }
+
+        .save-status.failed {
+            color: #c82333;
+        }
+
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            min-width: 140px;
+        }
+
+        .keyboard-entry {
+            font-size: 1.2em;
+            padding: 5px 10px;
+            width: 60px;
+            text-align: center;
+            border: 2px solid #007bff;
+            border-radius: 4px;
+            background-color: #fff;
+            font-weight: bold;
+        }
+
+        .keyboard-entry:focus {
+            outline: none;
+            border-color: #0056b3;
+            background-color: #e7f3ff;
+        }
+
+
+        /* Setup Phase Styles */
+        .setup-phase {
+            display: block;
+        }
+
+        .setup-phase.hidden {
+            display: none;
+        }
+
+        .player-input-section {
+            margin-bottom: 30px;
+        }
+
+        .player-input-section input {
+            padding: 12px;
+            font-size: 1.1em;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            width: 300px;
+            margin-right: 10px;
+        }
+
+        .add-player-btn {
+            padding: 12px 24px;
+            font-size: 1.1em;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .add-player-btn:hover {
+            background-color: #218838;
+        }
+
+        .add-player-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .clear-players-btn {
+            padding: 12px 24px;
+            font-size: 1.1em;
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+
+        .clear-players-btn:hover {
+            background-color: #5a6268;
+        }
+
+        .player-list {
+            margin-bottom: 30px;
+        }
+
+        .player-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            margin: 5px 0;
+            background-color: #f8f9fa;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            cursor: move;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        .player-item.dragging {
+            opacity: 0.5;
+            background-color: #e0e0e0;
+        }
+
+        .player-item.drag-over {
+            border-top: 3px solid #007bff;
+        }
+
+        .drag-handle {
+            margin-right: 15px;
+            font-size: 1.5em;
+            color: #666;
+        }
+
+        .player-name {
+            flex-grow: 1;
+            font-size: 1.2em;
+        }
+
+        .delete-btn {
+            padding: 8px 16px;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .delete-btn:hover {
+            background-color: #c82333;
+        }
+
+        .start-game-btn {
+            padding: 15px 40px;
+            font-size: 1.3em;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .start-game-btn:hover {
+            background-color: #0056b3;
+        }
+
+        .start-game-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .player-count-msg {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+            color: #666;
+        }
+
+        /* Playing Phase Styles */
+        .playing-phase {
+            display: none;
+            flex: 1;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .playing-phase.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .score-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 0.9em;
+        }
+
+        .score-table th,
+        .score-table td {
+            border: 2px solid #333;
+            padding: 0;
+            text-align: center;
+        }
+
+        .score-table th {
+            background-color: #e9ecef;
+            padding: 10px 5px;
+            font-size: 1em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Adjust cell sizes for better fit */
+        .score-table th:first-child,
+        .score-table td:first-child {
+            width: 80px;
+        }
+
+        .card-count-cell {
+            padding: 0;
+            min-width: 80px;
+        }
+
+        .card-count-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            min-height: 60px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .card-count-number {
+            grid-area: 1 / 1 / 3 / 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1em;
+            font-weight: bold;
+            border-right: 1px solid #ddd;
+        }
+
+        .bid-difference {
+            grid-area: 1 / 2 / 2 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            color: #666;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .take-difference {
+            grid-area: 2 / 2 / 3 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            color: #666;
+        }
+
+        .card-count-cell.bid-mismatch .bid-difference {
+            background-color: #ffcccc;
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        .card-count-cell.take-mismatch .take-difference {
+            background-color: #ffcccc;
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        .score-cell {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            min-height: 60px;
+            min-width: 80px;
+            padding: 3px;
+        }
+
+        .bid-input,
+        .take-input {
+            border: none;
+            background: transparent;
+            font-size: 1em;
+            text-align: center;
+            padding: 3px;
+            cursor: pointer;
+        }
+
+        .bid-input:focus,
+        .take-input:focus {
+            outline: 2px solid #007bff;
+            background-color: #fff9e6;
+        }
+
+        .bid-input {
+            grid-area: 1 / 1 / 2 / 2;
+            color: blue;
+            font-weight: bold;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .bid-input.active-cell,
+        .take-input.active-cell {
+            background-color: #ffffcc;
+            outline: 3px solid #ff9800;
+        }
+
+        .take-input {
+            grid-area: 2 / 1 / 3 / 2;
+            font-weight: bold;
+        }
+
+        .take-input.match {
+            color: green;
+        }
+
+        .take-input.no-match {
+            color: red;
+        }
+
+        .total-display {
+            grid-area: 1 / 2 / 3 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: black;
+            border-left: 1px solid #ddd;
+        }
+
+        .player-column.winner {
+            background-color: #d4edda;
+        }
+
+        /* Summary Pop-up */
+        .summary-dialog {
+            margin: auto;
+            width: min(520px, calc(100vw - 24px));
+            max-height: calc(100vh - 24px);
+            border: none;
+            border-radius: 8px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+            color: #000;
+            background: white;
+        }
+
+        .summary-dialog[open] {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .summary-dialog::backdrop {
+            background: rgba(0,0,0,0.5);
+        }
+
+        .summary-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 12px 16px;
+            border-bottom: 2px solid #333;
+            flex-shrink: 0;
+        }
+
+        .summary-header h2 {
+            font-size: 1.2em;
+        }
+
+        .summary-close-btn {
+            padding: 10px 20px;
+            font-size: 1em;
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .summary-body {
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .summary-note {
+            padding: 10px 16px;
+            color: #555;
+        }
+
+        .summary-leader {
+            padding: 12px 16px;
+            text-align: center;
+            background-color: #d4edda;
+        }
+
+        .summary-leader-points {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .summary-leader-names {
+            font-size: 1.5em;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .summary-row {
+            display: grid;
+            grid-template-columns: 2em 1fr auto;
+            gap: 10px;
+            align-items: baseline;
+            padding: 7px 16px;
+            font-size: 1.2em;
+            border-top: 1px solid #ddd;
+        }
+
+        .summary-rank {
+            color: #555;
+        }
+
+        .summary-names {
+            overflow-wrap: anywhere;
+        }
+
+        .summary-points {
+            font-weight: bold;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* iPad Optimization */
+        @media (max-width: 1024px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 10px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .score-cell {
+                min-width: 70px;
+                min-height: 55px;
+            }
+
+            .bid-input,
+            .take-input {
+                font-size: 0.9em;
+            }
+
+            .total-display {
+                font-size: 1em;
+            }
+
+            .card-count-grid {
+                min-height: 55px;
+            }
+
+            .card-count-number {
+                font-size: 1em;
+            }
+
+            .bid-difference,
+            .take-difference {
+                font-size: 0.75em;
+            }
+        }
+
+        /* Phones: drop the date during play so the header buttons fit */
+        @media (max-width: 600px) {
+            body.playing-mode .date {
+                display: none;
+            }
+
+            body.playing-mode .header-left,
+            body.playing-mode .header-right {
+                min-width: 0;
+                gap: 8px;
+            }
+
+            body.playing-mode h1 {
+                font-size: 1.3em;
+            }
+
+            .summary-btn,
+            .restart-btn {
+                padding: 8px 10px;
+            }
+        }
+
+        /* Support for Apple Pencil / touch input */
+        input[type="number"] {
+            -webkit-appearance: none;
+            -moz-appearance: textfield;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-left">
+                <a class="home-link" href="{{ url_for('games.index') }}">&larr; Games</a>
+                <input type="text"
+                       class="keyboard-entry"
+                       id="keyboard-entry"
+                       inputmode="numeric"
+                       placeholder="0"
+                       style="display: none;">
+            </div>
+            <h1>Oh Hell</h1>
+            <div class="header-right">
+                <div class="date" id="current-date"></div>
+                <button class="summary-btn" id="summary-btn">Summary</button>
+                <button class="restart-btn" id="restart-btn">Restart</button>
+            </div>
+        </header>
+
+        <!-- Setup Phase -->
+        <div class="setup-phase" id="setup-phase">
+            <div class="player-input-section">
+                <input type="text" id="player-name-input" placeholder="Enter player name" maxlength="20"
+                       list="family-names" autocomplete="off">
+                <datalist id="family-names"></datalist>
+                <button class="add-player-btn" id="add-player-btn">Add Player</button>
+                <button class="clear-players-btn" id="clear-players-btn">Clear</button>
+            </div>
+
+            <div class="player-count-msg" id="player-count-msg">
+                Add 3-12 players to start the game
+            </div>
+
+            <div class="player-list" id="player-list"></div>
+
+            {% if setup.signedIn %}
+            <div class="event-section">
+                <input type="text" id="event-input" placeholder="Event, such as Christmas 2026 (optional)"
+                       maxlength="60" list="recent-events" autocomplete="off">
+                <datalist id="recent-events"></datalist>
+            </div>
+            {% endif %}
+
+            <button class="start-game-btn" id="start-game-btn" disabled>Start Game</button>
+
+            <div class="save-note">
+                {% if setup.signedIn %}
+                A finished game is saved to the <a href="{{ setup.historyUrl }}">family game history</a>.
+                {% else %}
+                <a href="{{ url_for('auth.login', next=url_for('games.oh_hell_card')) }}">Sign in</a>
+                to pick family names and save finished games to the family game history.
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Playing Phase -->
+        <div class="playing-phase" id="playing-phase">
+            <table class="score-table" id="score-table">
+                <thead>
+                    <tr id="header-row">
+                        <th>Cards</th>
+                    </tr>
+                </thead>
+                <tbody id="score-body">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Summary Pop-up -->
+    <dialog class="summary-dialog" id="summary-dialog" aria-labelledby="summary-title">
+        <div class="summary-header">
+            <h2 id="summary-title"></h2>
+            <button class="summary-close-btn" id="summary-close-btn">Close</button>
+        </div>
+        <div class="summary-body" id="summary-body"></div>
+        <div class="save-status" id="save-status" hidden></div>
+    </dialog>
+
+    <script>
+        // From the family site: who is signed in, the names to offer, where to save
+        const SETUP = {{ setup | tojson }};
+        const CSRF_TOKEN = {{ csrf_token() | tojson }};
+
+        // Game State
+        let gameState = {
+            phase: 'setup',
+            players: [],
+            rounds: []
+        };
+
+        let saveTimer = null;
+        let savedPayload = null; // The game as last stored, to skip identical saves
+
+        let draggedElement = null;
+        let touchedElement = null;
+        let touchStartY = 0;
+        let activeCell = null; // Track currently active input cell for keyboard entry
+
+        // Initialize
+        function init() {
+            const today = new Date();
+            document.getElementById('current-date').textContent = today.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+
+            // Setup phase event listeners
+            document.getElementById('add-player-btn').addEventListener('click', addPlayer);
+            document.getElementById('clear-players-btn').addEventListener('click', clearPlayers);
+            document.getElementById('player-name-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') addPlayer();
+            });
+            document.getElementById('start-game-btn').addEventListener('click', startGame);
+            document.getElementById('restart-btn').addEventListener('click', restartGame);
+
+            // Summary pop-up: close with the button, a tap outside, or Escape
+            const summaryDialog = document.getElementById('summary-dialog');
+            document.getElementById('summary-btn').addEventListener('click', openSummary);
+            document.getElementById('summary-close-btn').addEventListener('click', closeSummary);
+            summaryDialog.addEventListener('click', (e) => {
+                if (e.target === summaryDialog) closeSummary();
+            });
+            summaryDialog.addEventListener('close', resumeEntry);
+
+            // Handle window resize
+            window.addEventListener('resize', () => {
+                if (gameState.phase === 'playing') {
+                    applyDynamicScaling();
+                }
+            });
+
+            // Setup keyboard entry field
+            const keyboardEntry = document.getElementById('keyboard-entry');
+            keyboardEntry.addEventListener('input', handleKeyboardEntry);
+            keyboardEntry.addEventListener('keydown', handleKeyboardKeydown);
+
+            // Offer the family's names and recent events (signed in only)
+            fillDatalist('family-names', SETUP.people.map(person => person.name));
+            fillDatalist('recent-events', SETUP.events);
+
+            updatePlayerCount();
+        }
+
+        function fillDatalist(id, values) {
+            const list = document.getElementById(id);
+            if (!list) return;
+            values.forEach(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                list.appendChild(option);
+            });
+        }
+
+        // Handle Keyboard Entry Field
+        function handleKeyboardEntry(e) {
+            if (!activeCell) return;
+
+            // Filter out non-numeric characters
+            const filteredValue = e.target.value.replace(/[^0-9]/g, '');
+
+            // Update the field with filtered value
+            if (e.target.value !== filteredValue) {
+                e.target.value = filteredValue;
+            }
+
+            if (filteredValue === '') return;
+
+            // Set value on active cell
+            activeCell.value = filteredValue;
+
+            // Trigger the appropriate input handler
+            const event = new Event('input', { bubbles: true });
+            activeCell.dispatchEvent(event);
+
+            // Clear keyboard entry field
+            e.target.value = '';
+
+            // Re-focus keyboard entry to keep keyboard visible
+            setTimeout(() => e.target.focus(), 10);
+        }
+
+        // Handle Keyboard Keydown (for backspace/delete)
+        function handleKeyboardKeydown(e) {
+            if (!activeCell) return;
+
+            // Check for backspace or delete key
+            if (e.key === 'Backspace' || e.key === 'Delete') {
+                // Only handle if the keyboard entry field is empty
+                if (e.target.value === '') {
+                    e.preventDefault();
+
+                    // Clear the active cell
+                    activeCell.value = '';
+
+                    // Trigger the input handler to update the display
+                    const event = new Event('input', { bubbles: true });
+                    activeCell.dispatchEvent(event);
+
+                    // Navigate to previous field
+                    const roundIdx = parseInt(activeCell.dataset.roundIdx);
+                    const playerIdx = parseInt(activeCell.dataset.playerIdx);
+                    const fieldType = activeCell.dataset.fieldType;
+
+                    goToPreviousField(roundIdx, playerIdx, fieldType);
+                }
+            }
+        }
+
+        // Set Active Cell
+        function setActiveCell(inputElement) {
+            // Remove active class from previous cell
+            if (activeCell) {
+                activeCell.classList.remove('active-cell');
+            }
+
+            // Set new active cell
+            activeCell = inputElement;
+            if (activeCell) {
+                activeCell.classList.add('active-cell');
+
+                // Show and focus keyboard entry field
+                const keyboardEntry = document.getElementById('keyboard-entry');
+                keyboardEntry.style.display = 'block';
+                setTimeout(() => keyboardEntry.focus(), 10);
+            }
+        }
+
+        // Generate unique ID
+        function generateId() {
+            return 'player-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // Add Player
+        function addPlayer() {
+            const input = document.getElementById('player-name-input');
+            const name = input.value.trim();
+
+            if (!name) {
+                alert('Please enter a player name');
+                return;
+            }
+
+            if (gameState.players.length >= 12) {
+                alert('Maximum 12 players allowed');
+                return;
+            }
+
+            if (gameState.players.some(p => p.name === name)) {
+                alert('Player name already exists');
+                return;
+            }
+
+            // A name from the family list links the result to that person
+            const person = SETUP.people.find(p => p.name.toLowerCase() === name.toLowerCase());
+
+            const player = {
+                id: generateId(),
+                name: name,
+                userId: person ? person.id : null,
+                order: gameState.players.length
+            };
+
+            gameState.players.push(player);
+            input.value = '';
+            input.focus();
+
+            renderPlayerList();
+            updatePlayerCount();
+        }
+
+        // Render Player List
+        function renderPlayerList() {
+            const list = document.getElementById('player-list');
+            list.innerHTML = '';
+
+            gameState.players.sort((a, b) => a.order - b.order).forEach(player => {
+                const item = document.createElement('div');
+                item.className = 'player-item';
+                item.draggable = true;
+                item.dataset.playerId = player.id;
+
+                item.innerHTML = `
+                    <span class="drag-handle">☰</span>
+                    <span class="player-name">${player.name}</span>
+                    <button class="delete-btn" onclick="deletePlayer('${player.id}')">Delete</button>
+                `;
+
+                // Drag events (for desktop)
+                item.addEventListener('dragstart', handleDragStart);
+                item.addEventListener('dragend', handleDragEnd);
+                item.addEventListener('dragover', handleDragOver);
+                item.addEventListener('drop', handleDrop);
+                item.addEventListener('dragleave', handleDragLeave);
+
+                // Touch events (for mobile/iPad) - only on drag handle
+                const dragHandle = item.querySelector('.drag-handle');
+                dragHandle.addEventListener('touchstart', handleTouchStart, { passive: false });
+                dragHandle.addEventListener('touchmove', handleTouchMove, { passive: false });
+                dragHandle.addEventListener('touchend', handleTouchEnd, { passive: false });
+
+                list.appendChild(item);
+            });
+        }
+
+        // Delete Player
+        function deletePlayer(playerId) {
+            gameState.players = gameState.players.filter(p => p.id !== playerId);
+            gameState.players.forEach((p, idx) => p.order = idx);
+            renderPlayerList();
+            updatePlayerCount();
+        }
+
+        // Clear All Players
+        function clearPlayers() {
+            if (gameState.players.length === 0) return;
+
+            if (!confirm('Are you sure you want to clear all players?')) {
+                return;
+            }
+
+            gameState.players = [];
+            renderPlayerList();
+            updatePlayerCount();
+        }
+
+        // Drag and Drop Handlers
+        function handleDragStart(e) {
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+            document.querySelectorAll('.player-item').forEach(item => {
+                item.classList.remove('drag-over');
+            });
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            e.dataTransfer.dropEffect = 'move';
+
+            if (this !== draggedElement) {
+                this.classList.add('drag-over');
+            }
+            return false;
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+
+            if (draggedElement !== this) {
+                const draggedId = draggedElement.dataset.playerId;
+                const targetId = this.dataset.playerId;
+
+                const draggedPlayer = gameState.players.find(p => p.id === draggedId);
+                const targetPlayer = gameState.players.find(p => p.id === targetId);
+
+                const draggedOrder = draggedPlayer.order;
+                const targetOrder = targetPlayer.order;
+
+                // Insert dragged player at target position, shift others
+                if (draggedOrder < targetOrder) {
+                    // Dragging down: shift players up
+                    gameState.players.forEach(p => {
+                        if (p.order > draggedOrder && p.order <= targetOrder) {
+                            p.order--;
+                        }
+                    });
+                    draggedPlayer.order = targetOrder;
+                } else if (draggedOrder > targetOrder) {
+                    // Dragging up: shift players down
+                    gameState.players.forEach(p => {
+                        if (p.order >= targetOrder && p.order < draggedOrder) {
+                            p.order++;
+                        }
+                    });
+                    draggedPlayer.order = targetOrder;
+                }
+
+                renderPlayerList();
+            }
+
+            return false;
+        }
+
+        // Touch Event Handlers for Mobile/iPad
+        function handleTouchStart(e) {
+            // Get the parent player-item element (since this is the drag handle)
+            touchedElement = this.closest('.player-item');
+            if (!touchedElement) return;
+
+            touchStartY = e.touches[0].clientY;
+
+            touchedElement.classList.add('dragging');
+            e.preventDefault(); // Prevent scrolling while dragging
+        }
+
+        function handleTouchMove(e) {
+            if (!touchedElement) return;
+
+            e.preventDefault(); // Prevent scrolling while dragging
+
+            const touch = e.touches[0];
+            const currentY = touch.clientY;
+
+            // Find which element is under the touch point
+            const elements = document.elementsFromPoint(touch.clientX, touch.clientY);
+            const targetItem = elements.find(el => el.classList.contains('player-item') && el !== touchedElement);
+
+            // Remove drag-over from all items
+            document.querySelectorAll('.player-item').forEach(item => {
+                if (item !== touchedElement) {
+                    item.classList.remove('drag-over');
+                }
+            });
+
+            // Add drag-over to target item
+            if (targetItem) {
+                targetItem.classList.add('drag-over');
+            }
+        }
+
+        function handleTouchEnd(e) {
+            if (!touchedElement) return;
+
+            e.preventDefault();
+
+            const touch = e.changedTouches[0];
+
+            // Find which element is under the touch point when released
+            const elements = document.elementsFromPoint(touch.clientX, touch.clientY);
+            const targetItem = elements.find(el => el.classList.contains('player-item') && el !== touchedElement);
+
+            if (targetItem) {
+                // Insert dragged player at target position, shift others
+                const draggedId = touchedElement.dataset.playerId;
+                const targetId = targetItem.dataset.playerId;
+
+                const draggedPlayer = gameState.players.find(p => p.id === draggedId);
+                const targetPlayer = gameState.players.find(p => p.id === targetId);
+
+                if (draggedPlayer && targetPlayer) {
+                    const draggedOrder = draggedPlayer.order;
+                    const targetOrder = targetPlayer.order;
+
+                    // Insert dragged player at target position, shift others
+                    if (draggedOrder < targetOrder) {
+                        // Dragging down: shift players up
+                        gameState.players.forEach(p => {
+                            if (p.order > draggedOrder && p.order <= targetOrder) {
+                                p.order--;
+                            }
+                        });
+                        draggedPlayer.order = targetOrder;
+                    } else if (draggedOrder > targetOrder) {
+                        // Dragging up: shift players down
+                        gameState.players.forEach(p => {
+                            if (p.order >= targetOrder && p.order < draggedOrder) {
+                                p.order++;
+                            }
+                        });
+                        draggedPlayer.order = targetOrder;
+                    }
+
+                    renderPlayerList();
+                }
+            }
+
+            // Clean up
+            touchedElement.classList.remove('dragging');
+            document.querySelectorAll('.player-item').forEach(item => {
+                item.classList.remove('drag-over');
+            });
+
+            touchedElement = null;
+        }
+
+        // Update Player Count Message
+        function updatePlayerCount() {
+            const count = gameState.players.length;
+            const msg = document.getElementById('player-count-msg');
+            const btn = document.getElementById('start-game-btn');
+
+            if (count === 0) {
+                msg.textContent = 'Add 3-12 players to start the game';
+                btn.disabled = true;
+            } else if (count < 3) {
+                msg.textContent = `${count} player(s) added. Need at least 3 to start.`;
+                btn.disabled = true;
+            } else if (count > 12) {
+                msg.textContent = `${count} players added. Maximum is 12.`;
+                btn.disabled = true;
+            } else {
+                msg.textContent = `${count} player(s) ready to play!`;
+                btn.disabled = false;
+            }
+        }
+
+        // Get Card Counts based on player count
+        function getCardCounts(playerCount) {
+            // Standard progression - always 10 rounds
+            const standardProgression = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+
+            // Cap at maximum possible with 51 cards (1 card flipped for trump)
+            const maxTricks = Math.floor(51 / playerCount);
+
+            // Cap each round to maxTricks
+            return standardProgression.map(tricks => Math.min(tricks, maxTricks));
+        }
+
+        // Start Game
+        function startGame() {
+            if (gameState.players.length < 3 || gameState.players.length > 12) {
+                alert('Need 3-12 players to start');
+                return;
+            }
+
+            gameState.phase = 'playing';
+
+            // Identify this game, so that saving it twice stores it once
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            gameState.clientId = 'oh-hell-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+            gameState.playedOn = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+            const eventInput = document.getElementById('event-input');
+            gameState.event = eventInput ? eventInput.value.trim() : '';
+            savedPayload = null;
+            setSaveStatus('', '');
+
+            // Initialize rounds
+            const cardCounts = getCardCounts(gameState.players.length);
+            gameState.rounds = cardCounts.map(count => ({
+                cardCount: count,
+                playerData: {}
+            }));
+
+            // Initialize player data for each round
+            gameState.players.forEach(player => {
+                gameState.rounds.forEach(round => {
+                    round.playerData[player.id] = {
+                        bid: null,
+                        take: null,
+                        total: 0
+                    };
+                });
+            });
+
+            document.getElementById('setup-phase').classList.add('hidden');
+            document.getElementById('playing-phase').classList.add('active');
+            document.getElementById('restart-btn').classList.add('visible');
+            document.body.classList.add('playing-mode');
+
+            renderScoreTable();
+            applyDynamicScaling();
+
+            // Auto-focus first input field (round 0, player 0, bid)
+            setTimeout(() => {
+                const firstField = document.getElementById('bid-0-0');
+                if (firstField) {
+                    setActiveCell(firstField);
+                }
+            }, 100);
+        }
+
+        // Apply Dynamic Scaling to fit table on screen
+        function applyDynamicScaling() {
+            const playingPhase = document.getElementById('playing-phase');
+            const table = document.getElementById('score-table');
+
+            // Reset any previous scaling
+            table.style.transform = 'none';
+            table.style.transformOrigin = 'top left';
+
+            // Give browser time to render before measuring
+            setTimeout(() => {
+                const containerHeight = playingPhase.clientHeight;
+                const containerWidth = playingPhase.clientWidth;
+                const tableHeight = table.scrollHeight;
+                const tableWidth = table.scrollWidth;
+
+                // Calculate scale factors
+                const scaleX = tableWidth > containerWidth ? containerWidth / tableWidth : 1;
+                const scaleY = tableHeight > containerHeight ? containerHeight / tableHeight : 1;
+
+                // Use the smaller scale to fit both dimensions
+                const scale = Math.min(scaleX, scaleY, 1);
+
+                if (scale < 1) {
+                    table.style.transform = `scale(${scale})`;
+                    table.style.width = `${100 / scale}%`;
+                }
+            }, 0);
+        }
+
+        // Render Score Table
+        function renderScoreTable() {
+            const headerRow = document.getElementById('header-row');
+            const tbody = document.getElementById('score-body');
+
+            // Clear existing
+            headerRow.innerHTML = '<th>Cards</th>';
+            tbody.innerHTML = '';
+
+            // Add player headers
+            const sortedPlayers = [...gameState.players].sort((a, b) => a.order - b.order);
+            sortedPlayers.forEach(player => {
+                const th = document.createElement('th');
+                th.textContent = player.name;
+                th.className = 'player-column';
+                th.dataset.playerId = player.id;
+                headerRow.appendChild(th);
+            });
+
+            // Add rounds
+            gameState.rounds.forEach((round, roundIdx) => {
+                const row = document.createElement('tr');
+
+                // Card count cell (2x2 grid)
+                const cardCell = document.createElement('td');
+                cardCell.className = 'card-count-cell';
+
+                const cardGrid = document.createElement('div');
+                cardGrid.className = 'card-count-grid';
+
+                // Top row (merged): card count
+                const cardNumber = document.createElement('div');
+                cardNumber.className = 'card-count-number';
+                cardNumber.textContent = round.cardCount;
+
+                // Bottom left: bid difference
+                const bidDiff = document.createElement('div');
+                bidDiff.className = 'bid-difference';
+                bidDiff.dataset.roundIdx = roundIdx;
+
+                // Bottom right: take difference
+                const takeDiff = document.createElement('div');
+                takeDiff.className = 'take-difference';
+                takeDiff.dataset.roundIdx = roundIdx;
+
+                cardGrid.appendChild(cardNumber);
+                cardGrid.appendChild(bidDiff);
+                cardGrid.appendChild(takeDiff);
+                cardCell.appendChild(cardGrid);
+                row.appendChild(cardCell);
+
+                // Player cells
+                sortedPlayers.forEach((player, playerIdx) => {
+                    const cell = document.createElement('td');
+                    cell.className = 'player-column';
+                    cell.dataset.playerId = player.id;
+
+                    const scoreCell = document.createElement('div');
+                    scoreCell.className = 'score-cell';
+
+                    const data = round.playerData[player.id];
+
+                    // Bid input
+                    const bidInput = document.createElement('input');
+                    bidInput.type = 'number';
+                    bidInput.className = 'bid-input';
+                    bidInput.id = `bid-${roundIdx}-${playerIdx}`;
+                    bidInput.min = '0';
+                    bidInput.max = round.cardCount.toString();
+                    bidInput.inputMode = 'numeric';
+                    bidInput.placeholder = '';
+                    bidInput.dataset.roundIdx = roundIdx;
+                    bidInput.dataset.playerIdx = playerIdx;
+                    bidInput.dataset.fieldType = 'bid';
+                    if (data.bid !== null) {
+                        bidInput.value = data.bid;
+                    }
+                    bidInput.addEventListener('input', (e) => handleBidInput(e, player.id, roundIdx, playerIdx));
+                    bidInput.addEventListener('focus', (e) => {
+                        e.target.select();
+                        setActiveCell(e.target);
+                    });
+                    bidInput.addEventListener('click', (e) => setActiveCell(e.target));
+
+                    // Take input
+                    const takeInput = document.createElement('input');
+                    takeInput.type = 'number';
+                    takeInput.className = 'take-input';
+                    takeInput.id = `take-${roundIdx}-${playerIdx}`;
+                    takeInput.min = '0';
+                    takeInput.max = round.cardCount.toString();
+                    takeInput.inputMode = 'numeric';
+                    takeInput.placeholder = '';
+                    takeInput.dataset.roundIdx = roundIdx;
+                    takeInput.dataset.playerIdx = playerIdx;
+                    takeInput.dataset.fieldType = 'take';
+                    if (data.take !== null) {
+                        takeInput.value = data.take;
+                        if (data.bid !== null) {
+                            takeInput.classList.add(data.take === data.bid ? 'match' : 'no-match');
+                        }
+                    }
+                    takeInput.addEventListener('input', (e) => handleTakeInput(e, player.id, roundIdx, playerIdx));
+                    takeInput.addEventListener('focus', (e) => {
+                        e.target.select();
+                        setActiveCell(e.target);
+                    });
+                    takeInput.addEventListener('click', (e) => setActiveCell(e.target));
+
+                    // Total display - only show if take is entered
+                    const totalDisplay = document.createElement('div');
+                    totalDisplay.className = 'total-display';
+                    if (data.take !== null) {
+                        totalDisplay.textContent = data.total;
+                    }
+
+                    scoreCell.appendChild(bidInput);
+                    scoreCell.appendChild(takeInput);
+                    scoreCell.appendChild(totalDisplay);
+
+                    cell.appendChild(scoreCell);
+                    row.appendChild(cell);
+                });
+
+                tbody.appendChild(row);
+            });
+
+            updateTrickValidation();
+            updateWinnerHighlight();
+        }
+
+        // Go to previous input field
+        function goToPreviousField(currentRoundIdx, currentPlayerIdx, currentFieldType) {
+            const playerCount = gameState.players.length;
+            const roundCount = gameState.rounds.length;
+
+            let prevRoundIdx = currentRoundIdx;
+            let prevPlayerIdx = currentPlayerIdx;
+            let prevFieldType = currentFieldType;
+
+            if (currentFieldType === 'bid') {
+                // Move to previous player's bid, or last player's take in previous round if first player
+                if (currentPlayerIdx > 0) {
+                    prevPlayerIdx = currentPlayerIdx - 1;
+                    prevFieldType = 'bid';
+                } else {
+                    if (currentRoundIdx > 0) {
+                        prevRoundIdx = currentRoundIdx - 1;
+                        prevPlayerIdx = playerCount - 1;
+                        prevFieldType = 'take';
+                    } else {
+                        // First field - don't go back
+                        return;
+                    }
+                }
+            } else { // currentFieldType === 'take'
+                // Move to previous player's take, or last player's bid in same round if first player
+                if (currentPlayerIdx > 0) {
+                    prevPlayerIdx = currentPlayerIdx - 1;
+                    prevFieldType = 'take';
+                } else {
+                    prevPlayerIdx = playerCount - 1;
+                    prevFieldType = 'bid';
+                }
+            }
+
+            // Focus the previous field and set it as active
+            const prevFieldId = `${prevFieldType}-${prevRoundIdx}-${prevPlayerIdx}`;
+            const prevField = document.getElementById(prevFieldId);
+            if (prevField) {
+                setTimeout(() => {
+                    setActiveCell(prevField);
+                }, 50);
+            }
+        }
+
+        // Advance to next input field
+        function advanceToNextField(currentRoundIdx, currentPlayerIdx, currentFieldType) {
+            const playerCount = gameState.players.length;
+            const roundCount = gameState.rounds.length;
+
+            let nextRoundIdx = currentRoundIdx;
+            let nextPlayerIdx = currentPlayerIdx;
+            let nextFieldType = currentFieldType;
+
+            if (currentFieldType === 'bid') {
+                // Move to next player's bid, or first player's take if last player
+                if (currentPlayerIdx < playerCount - 1) {
+                    nextPlayerIdx = currentPlayerIdx + 1;
+                    nextFieldType = 'bid';
+                } else {
+                    nextPlayerIdx = 0;
+                    nextFieldType = 'take';
+                }
+            } else { // currentFieldType === 'take'
+                // Move to next player's take, or first player's bid in next round if last player
+                if (currentPlayerIdx < playerCount - 1) {
+                    nextPlayerIdx = currentPlayerIdx + 1;
+                    nextFieldType = 'take';
+                } else {
+                    if (currentRoundIdx < roundCount - 1) {
+                        nextRoundIdx = currentRoundIdx + 1;
+                        nextPlayerIdx = 0;
+                        nextFieldType = 'bid';
+                    } else {
+                        // Last field - don't advance
+                        return;
+                    }
+                }
+            }
+
+            // Focus the next field and set it as active
+            const nextFieldId = `${nextFieldType}-${nextRoundIdx}-${nextPlayerIdx}`;
+            const nextField = document.getElementById(nextFieldId);
+            if (nextField) {
+                setTimeout(() => {
+                    setActiveCell(nextField);
+                }, 50);
+            }
+        }
+
+        // Normalize input by converting common letter-to-number mistakes
+        function normalizeNumericInput(input) {
+            if (!input || input === '') return '';
+
+            // Convert to string and normalize
+            let normalized = String(input).trim();
+
+            // Common letter-to-number substitutions
+            //normalized = normalized.replace(/[OoDQ]/g, '0');  // → 0
+            //normalized = normalized.replace(/[lIi]/g, '1');   // → 1
+            //normalized = normalized.replace(/[Zz]/g, '2');    // → 2
+            //normalized = normalized.replace(/[sS$]/g, '5');   // → 5
+            //normalized = normalized.replace(/[G]/g, '6');     // → 6
+            //normalized = normalized.replace(/[B]/g, '8');     // → 8
+
+            // Remove any remaining non-digit characters
+            //normalized = normalized.replace(/[^0-9]/g, '');
+
+            return normalized;
+        }
+
+        // Handle Bid Input
+        function handleBidInput(e, playerId, roundIdx, playerIdx) {
+            const originalValue = e.target.value;
+
+            // Normalize the input
+            const normalizedValue = normalizeNumericInput(originalValue);
+            e.target.value = normalizedValue;
+
+            const value = normalizedValue === '' ? null : parseInt(normalizedValue);
+            const round = gameState.rounds[roundIdx];
+
+            if (value !== null && (value < 0 || value > round.cardCount)) {
+                e.target.value = '';
+                return;
+            }
+
+            round.playerData[playerId].bid = value;
+            recalculateTotals(playerId);
+            renderScoreTable();
+            scheduleSave();
+
+            // Advance to next field after successful entry
+            if (value !== null) {
+                advanceToNextField(roundIdx, playerIdx, 'bid');
+            }
+        }
+
+        // Handle Take Input
+        function handleTakeInput(e, playerId, roundIdx, playerIdx) {
+            const originalValue = e.target.value;
+
+            // Normalize the input
+            const normalizedValue = normalizeNumericInput(originalValue);
+            e.target.value = normalizedValue;
+
+            const value = normalizedValue === '' ? null : parseInt(normalizedValue);
+            const round = gameState.rounds[roundIdx];
+
+            if (value !== null && (value < 0 || value > round.cardCount)) {
+                e.target.value = '';
+                return;
+            }
+
+            round.playerData[playerId].take = value;
+
+            recalculateTotals(playerId);
+            renderScoreTable();
+            scheduleSave();
+
+            // Advance to next field after successful entry
+            if (value !== null) {
+                advanceToNextField(roundIdx, playerIdx, 'take');
+            }
+        }
+
+        // Recalculate a player's cumulative totals for all rounds
+        function recalculateTotals(playerId) {
+            let total = 0;
+            gameState.rounds.forEach(round => {
+                const data = round.playerData[playerId];
+                if (data.bid !== null && data.take !== null) {
+                    total += calculateScore(data.bid, data.take);
+                }
+                data.total = total;
+            });
+        }
+
+        // Calculate Score
+        function calculateScore(bid, take) {
+            if (take < bid) return 0;
+            if (take === bid) return 10 + bid;
+            if (take > bid) return take;
+            return 0;
+        }
+
+        // Update Trick Validation
+        function updateTrickValidation() {
+            const tbody = document.getElementById('score-body');
+            const rows = tbody.querySelectorAll('tr');
+
+            rows.forEach((row, roundIdx) => {
+                const round = gameState.rounds[roundIdx];
+                const cardCell = row.querySelector('.card-count-cell');
+                const bidDiffElem = cardCell.querySelector('.bid-difference');
+                const takeDiffElem = cardCell.querySelector('.take-difference');
+
+                // Calculate total bids and takes
+                let totalBids = 0;
+                let totalTakes = 0;
+                let allBidsEntered = true;
+                let allTakesEntered = true;
+                let anyBidsEntered = false;
+                let anyTakesEntered = false;
+
+                Object.values(round.playerData).forEach(data => {
+                    if (data.bid !== null) {
+                        totalBids += data.bid;
+                        anyBidsEntered = true;
+                    } else {
+                        allBidsEntered = false;
+                    }
+                    if (data.take !== null) {
+                        totalTakes += data.take;
+                        anyTakesEntered = true;
+                    } else {
+                        allTakesEntered = false;
+                    }
+                });
+
+                // Update bid difference - show if any bids entered
+                if (anyBidsEntered) {
+                    const bidDiff = totalBids - round.cardCount;
+                    bidDiffElem.textContent = bidDiff > 0 ? `+${bidDiff}` : bidDiff < 0 ? `${bidDiff}` : '0';
+                    // Only highlight mismatch if all bids are entered
+                    if (allBidsEntered && bidDiff !== 0) {
+                        cardCell.classList.add('bid-mismatch');
+                    } else {
+                        cardCell.classList.remove('bid-mismatch');
+                    }
+                } else {
+                    bidDiffElem.textContent = '';
+                    cardCell.classList.remove('bid-mismatch');
+                }
+
+                // Update take difference - show if any takes entered
+                if (anyTakesEntered) {
+                    const takeDiff = totalTakes - round.cardCount;
+                    takeDiffElem.textContent = takeDiff > 0 ? `+${takeDiff}` : takeDiff < 0 ? `${takeDiff}` : '0';
+                    // Only highlight mismatch if all takes are entered
+                    if (allTakesEntered && takeDiff !== 0) {
+                        cardCell.classList.add('take-mismatch');
+                    } else {
+                        cardCell.classList.remove('take-mismatch');
+                    }
+                } else {
+                    takeDiffElem.textContent = '';
+                    cardCell.classList.remove('take-mismatch');
+                }
+            });
+        }
+
+        // Update Winner Highlight
+        function updateWinnerHighlight() {
+            // Remove existing winner highlights
+            document.querySelectorAll('.player-column').forEach(col => {
+                col.classList.remove('winner');
+            });
+
+            // Check if game is complete (last round has all takes entered)
+            const lastRound = gameState.rounds[gameState.rounds.length - 1];
+            const allComplete = Object.values(lastRound.playerData).every(data => data.take !== null);
+
+            if (!allComplete) return;
+
+            // Find max total
+            let maxTotal = -1;
+            gameState.players.forEach(player => {
+                const total = lastRound.playerData[player.id].total;
+                if (total > maxTotal) {
+                    maxTotal = total;
+                }
+            });
+
+            // Highlight winner(s)
+            gameState.players.forEach(player => {
+                if (lastRound.playerData[player.id].total === maxTotal) {
+                    document.querySelectorAll(`[data-player-id="${player.id}"]`).forEach(cell => {
+                        cell.classList.add('winner');
+                    });
+                }
+            });
+        }
+
+        // Show whether the finished game reached the family history
+        function setSaveStatus(kind, text, url) {
+            const status = document.getElementById('save-status');
+            status.className = 'save-status' + (kind ? ' ' + kind : '');
+            status.textContent = text;
+            if (url) {
+                const link = document.createElement('a');
+                link.href = url;
+                link.textContent = 'View it';
+                status.append(' ', link);
+            }
+            status.hidden = !text;
+        }
+
+        // Save once every round is complete, and again after a correction.
+        // Waits a moment so that a mistyped last entry can be fixed first.
+        function scheduleSave() {
+            clearTimeout(saveTimer);
+            if (countCompleteRounds() !== gameState.rounds.length) return;
+            if (!SETUP.signedIn) {
+                setSaveStatus('', 'Not saved: sign in before starting to keep games in the family history.');
+                return;
+            }
+            saveTimer = setTimeout(saveGame, 1500);
+        }
+
+        function saveGame() {
+            if (gameState.phase !== 'playing' || countCompleteRounds() !== gameState.rounds.length) return;
+            const players = [...gameState.players].sort((a, b) => a.order - b.order);
+            const payload = JSON.stringify({
+                client_id: gameState.clientId,
+                played_on: gameState.playedOn,
+                event: gameState.event,
+                players: players.map(player => ({ name: player.name, user_id: player.userId })),
+                rounds: gameState.rounds.map(round => ({
+                    bids: players.map(player => round.playerData[player.id].bid),
+                    takes: players.map(player => round.playerData[player.id].take)
+                }))
+            });
+            if (payload === savedPayload) return;
+
+            setSaveStatus('', 'Saving to the family history...');
+            fetch(SETUP.saveUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+                body: payload
+            }).then(response => response.json().then(data => {
+                if (!response.ok || !data.success) throw new Error(data.error || 'error ' + response.status);
+                savedPayload = payload;
+                setSaveStatus('saved', 'Saved to the family history.', data.url);
+            })).catch(error => {
+                setSaveStatus('failed', `Not saved (${error.message}). Open Summary to try again.`);
+            });
+        }
+
+        // Count the rounds, from the first, that have every bid and take entered
+        function countCompleteRounds() {
+            const firstIncomplete = gameState.rounds.findIndex(round =>
+                Object.values(round.playerData).some(data => data.bid === null || data.take === null));
+            return firstIncomplete === -1 ? gameState.rounds.length : firstIncomplete;
+        }
+
+        // Get standings after a round, highest first, with tied players grouped.
+        // Ties share a rank and the following rank is skipped: 1, 1, 3.
+        function getStandings(roundIdx) {
+            const playerData = gameState.rounds[roundIdx].playerData;
+            const sorted = [...gameState.players].sort((a, b) =>
+                playerData[b.id].total - playerData[a.id].total || a.order - b.order);
+
+            const standings = [];
+            sorted.forEach((player, idx) => {
+                const points = playerData[player.id].total;
+                const last = standings[standings.length - 1];
+                if (last && last.points === points) {
+                    last.names.push(player.name);
+                } else {
+                    standings.push({ rank: idx + 1, points: points, names: [player.name] });
+                }
+            });
+            return standings;
+        }
+
+        // Join names for reading aloud: "A", "A and B", "A, B and C"
+        function joinNames(names) {
+            if (names.length === 1) return names[0];
+            return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+        }
+
+        // Append an element with text (never HTML, since names are user input)
+        function appendText(parent, className, text) {
+            const element = document.createElement('div');
+            element.className = className;
+            element.textContent = text;
+            parent.appendChild(element);
+            return element;
+        }
+
+        // Render Summary: only complete rounds count, so all players compare equally
+        function renderSummary() {
+            const title = document.getElementById('summary-title');
+            const body = document.getElementById('summary-body');
+            const roundCount = gameState.rounds.length;
+            const complete = countCompleteRounds();
+            body.innerHTML = '';
+
+            if (complete === 0) {
+                title.textContent = 'Summary';
+                appendText(body, 'summary-note', 'No standings yet. Finish entering round 1 first.');
+                return;
+            }
+
+            const isFinal = complete === roundCount;
+            title.textContent = isFinal ? 'Final standings' : `After round ${complete} of ${roundCount}`;
+
+            const [leader, ...others] = getStandings(complete - 1);
+            const isTied = leader.names.length > 1;
+            const leaderElem = appendText(body, 'summary-leader', '');
+            appendText(leaderElem, 'summary-leader-label', isFinal
+                ? (isTied ? 'Tied for the win' : 'Winner')
+                : (isTied ? 'Tied for the lead' : 'Leader'));
+            appendText(leaderElem, 'summary-leader-points', `${leader.points} points`);
+            appendText(leaderElem, 'summary-leader-names', joinNames(leader.names));
+
+            others.forEach(group => {
+                const row = appendText(body, 'summary-row', '');
+                appendText(row, 'summary-rank', group.rank);
+                appendText(row, 'summary-names', joinNames(group.names));
+                appendText(row, 'summary-points', group.points);
+            });
+
+            // Explain why scores already visible in the table are not included
+            const hasUncounted = gameState.rounds.slice(complete).some(round =>
+                Object.values(round.playerData).some(data => data.take !== null));
+            if (hasUncounted) {
+                appendText(body, 'summary-note',
+                    `Round ${complete + 1} has missing entries, so it isn't counted yet.`);
+            }
+        }
+
+        // Open Summary
+        function openSummary() {
+            renderSummary();
+            if (SETUP.signedIn) {
+                clearTimeout(saveTimer);
+                saveGame(); // Also retries a save that failed
+            }
+            document.getElementById('keyboard-entry').blur(); // Hide the iPad keyboard
+            document.getElementById('summary-dialog').showModal();
+            document.getElementById('summary-body').scrollTop = 0;
+        }
+
+        // Close Summary
+        function closeSummary() {
+            document.getElementById('summary-dialog').close();
+            resumeEntry(); // iPad only shows the keyboard if focused during the tap
+        }
+
+        // Return focus to score entry
+        function resumeEntry() {
+            if (activeCell) {
+                document.getElementById('keyboard-entry').focus();
+            }
+        }
+
+        // Restart Game
+        function restartGame() {
+            if (!confirm('Are you sure you want to restart? All scores will be lost.')) {
+                return;
+            }
+
+            // Preserve players, only clear rounds
+            clearTimeout(saveTimer);
+            gameState.phase = 'setup';
+            gameState.rounds = [];
+
+            // Hide keyboard entry field, clear active cell
+            const keyboardEntry = document.getElementById('keyboard-entry');
+            keyboardEntry.style.display = 'none';
+            keyboardEntry.value = '';
+            if (activeCell) {
+                activeCell.classList.remove('active-cell');
+                activeCell = null;
+            }
+
+            document.getElementById('setup-phase').classList.remove('hidden');
+            document.getElementById('playing-phase').classList.remove('active');
+            document.getElementById('restart-btn').classList.remove('visible');
+            document.body.classList.remove('playing-mode');
+
+            renderPlayerList();
+            updatePlayerCount();
+        }
+
+        // Initialize on load
+        init();
+    </script>
+</body>
+</html>

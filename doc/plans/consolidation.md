@@ -10,7 +10,7 @@ own, and the old sites keep running until their redirect flips.
 | 1     | Users, login, groups, email, admin                | Done    |
 | 2     | Cookbook moves to `/cookbook`                     | Done    |
 | 3     | Bowl pool moves to `/bowl`, gains seasons         | Done    |
-| 4     | Game scores at `/games` (Oh Hell, Hearts, others) | Planned |
+| 4     | Game scores at `/games` (Oh Hell, Hearts, others) | Partly  |
 | 5     | Gift exchanges at `/exchange`                     | Planned |
 | 6     | Retire the old sites and repos                    | Planned |
 
@@ -113,6 +113,10 @@ this site with a player picker fed by the family list and submits its
 final scores when the game ends; it still works signed out. Hearts and
 other games get a simple entry form. The GitHub Pages copy becomes a
 stub that forwards here.
+
+Done: the games page, the Oh Hell scorecard, and the signed-in-only
+history; see [games](../games.md). Not done: Hearts and other games, and
+the forwarding stub in the `oh_hell` repo.
 
 ## Stage 5: gift exchanges
 

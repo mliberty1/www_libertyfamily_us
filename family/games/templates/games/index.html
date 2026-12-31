@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Games - Family{% endblock %}
+{% block content %}
+<h1>Games</h1>
+<ul class="apps">
+    {% for game in games %}
+    <li><a href="{{ url_for(game.endpoint) }}">
+        <strong>{{ game.name }}</strong>
+        <span>{{ game.blurb }} Open the scorecard.</span>
+    </a></li>
+    {% endfor %}
+</ul>
+<h2>History</h2>
+{% if current_user %}
+<p>Finished games are saved while you are signed in.
+   <a href="{{ url_for('games.history') }}">Browse the game history</a></p>
+{% else %}
+<p>The scorecards work for anyone. <a href="{{ url_for('auth.login', next=url_for('games.index')) }}">Sign in</a>
+   to save finished games and browse the family's game history.</p>
+{% endif %}
+{% endblock %}

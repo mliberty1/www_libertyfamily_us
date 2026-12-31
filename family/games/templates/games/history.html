@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Game history - Family{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Game history</h1>
+<nav class="subnav">
+    <a href="{{ url_for('games.index') }}">Games</a>
+    {% if game or event or person %}<a href="{{ url_for('games.history') }}">Show all</a>{% endif %}
+</nav>
+{% if game or event or person %}
+<p class="hint">Showing
+    {{- ' ' ~ game_by_key[game].name if game }} games
+    {{- ' at ' ~ event if event }}
+    {{- ' with ' ~ person.display_name if person }}.</p>
+{% endif %}
+{% if results %}
+<table>
+    <tr><th>Date</th><th>Game</th><th>Event</th><th>Winner</th><th>Players</th></tr>
+    {% for result in results %}
+    <tr>
+        <td><a href="{{ url_for('games.result', result_id=result.id) }}">{{ result.played_on.strftime('%b %-d, %Y') }}</a></td>
+        <td>{{ game_by_key[result.game].name if result.game in game_by_key else result.game }}</td>
+        <td>{% if result.event %}<a href="{{ url_for('games.history', event=result.event) }}">{{ result.event }}</a>{% endif %}</td>
+        <td>{% for player in result.winners() %}{{ player.name }}{{ ', ' if not loop.last }}{% endfor %}
+            <span class="hint">{{ result.winners()[0].score }}</span></td>
+        <td>{{ result.players | map(attribute='name') | join(', ') }}</td>
+    </tr>
+    {% endfor %}
+</table>
+<p>
+    {% if page > 1 %}<a href="{{ url_for('games.history', game=game, event=event, player=person.id if person, page=page - 1) }}">Newer</a>{% endif %}
+    {% if more %}<a href="{{ url_for('games.history', game=game, event=event, player=person.id if person, page=page + 1) }}">Older</a>{% endif %}
+</p>
+{% else %}
+<p>No games yet. A game is saved here when its scorecard is finished by someone signed in.</p>
+{% endif %}
+{% endblock %}
