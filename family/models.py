@@ -51,6 +51,8 @@ class User(db.Model):
     email = db.Column(db.String(254), index=True)   # may be shared, e.g. by a couple
     is_admin = db.Column(db.Boolean, nullable=False, default=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    # Shown only the gift exchanges: no other sub-apps on the front page, no menu.
+    exchange_only = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     household_id = db.Column(db.Integer, db.ForeignKey('households.id'))
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)

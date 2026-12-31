@@ -118,3 +118,19 @@ summary { cursor: pointer; font-weight: 600; }
 button:disabled { opacity: 0.45; cursor: default; }
 pre.preview { white-space: pre-wrap; border: 1px solid var(--rule); border-radius: 0.4rem;
               padding: 0.8rem 1rem; font: inherit; }
+
+/* The menu at the top right */
+details.menu { position: relative; margin: 0; }
+details.menu summary { list-style: none; cursor: pointer; display: grid; gap: 5px; padding: 0.5rem;
+                       border-radius: 0.4rem; }
+details.menu summary::-webkit-details-marker { display: none; }
+details.menu summary:hover, details.menu[open] summary { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+details.menu summary span { display: block; width: 1.5rem; height: 2px; background: var(--fg); }
+details.menu nav { position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 10; min-width: 13rem;
+                   display: grid; gap: 0; align-items: stretch; background: var(--bg);
+                   border: 1px solid var(--rule); border-radius: 0.5rem; padding: 0.4rem 0;
+                   box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.15); }
+details.menu nav a, details.menu nav button.link { display: block; width: 100%; box-sizing: border-box;
+                   text-align: left; padding: 0.55rem 1rem; text-decoration: none; color: var(--fg); }
+details.menu nav a:hover, details.menu nav button.link:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+details.menu nav hr { border: 0; border-top: 1px solid var(--rule); margin: 0.3rem 0; width: 100%; }

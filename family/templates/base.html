@@ -11,7 +11,7 @@
 <body>
     <header>
         <a class="site-name" href="{{ url_for('core.index') }}">Family</a>
-        <nav>
+        {% macro account() %}
             {% if current_user %}
                 {% if current_user.is_admin %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
                 <a href="{{ url_for('auth.profile') }}">{{ current_user.display_name }}</a>
@@ -22,7 +22,19 @@
             {% else %}
                 <a href="{{ url_for('auth.login') }}">Sign in</a>
             {% endif %}
-        </nav>
+        {% endmacro %}
+        {% if current_user and current_user.exchange_only %}
+        <nav>{{ account() }}</nav>
+        {% else %}
+        <details class="menu">
+            <summary aria-label="Menu"><span></span><span></span><span></span></summary>
+            <nav>
+                {% for app in menu_apps if app.url %}<a href="{{ app.url }}">{{ app.name }}</a>{% endfor %}
+                <hr>
+                {{ account() }}
+            </nav>
+        </details>
+        {% endif %}
     </header>
     <main class="{% block main_class %}{% endblock %}">
         {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -30,5 +42,13 @@
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
+    <script>
+        // Close the menu on a click elsewhere or on Escape.
+        const menu = document.querySelector('details.menu');
+        if (menu) {
+            document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.open = false; });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
+        }
+    </script>
 </body>
 </html>

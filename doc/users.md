@@ -6,6 +6,10 @@ One list of people serves every sub-application.
 
 - **Person** (`users`): name, optional nickname and email, an active flag,
   and an admin flag. Inactive people cannot sign in and receive no email.
+  "Gift exchanges only" on a person's page hides the cookbook, bowl
+  pool, and games from their front page, and the menu at the top right;
+  they see only their gift exchange. It tidies what they are shown and
+  is not access control: those pages are public.
 - **Login link** (`login_tokens`): `/login?token=...` signs a person in
   with no password, and the session lasts a year. A person can hold
   several links; links imported from the cookbook and the bowl pool keep

@@ -70,6 +70,7 @@ def _apply_user_form(user):
     user.email = email
     user.is_admin = is_admin
     user.is_active = is_active
+    user.exchange_only = bool(request.form.get('exchange_only'))
     user.household = household
 
 

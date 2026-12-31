@@ -84,3 +84,33 @@ def test_webhook_is_exempt_from_csrf_but_forms_are_not(app, client, shutdowns):
 def test_index_signed_out_lists_apps(client):
     page = client.get('/').get_data(as_text=True)
     assert 'Family Cookbook' in page and 'Sign in' in page
+
+
+def test_menu_lists_the_apps(client, make_user, sign_in):
+    page = client.get('/').get_data(as_text=True)                  # signed out
+    assert 'class="menu"' in page and 'Sign in' in page
+    sign_in(make_user('Pat Example'))
+    page = client.get('/profile').get_data(as_text=True)
+    menu = page[page.index('class="menu"'):page.index('</details>')]
+    for link in ('/cookbook/', '/bowl/', '/games/', '/exchange/', '/profile', 'Sign out'):
+        assert link in menu
+    assert 'Scorecards and history' in client.get('/').get_data(as_text=True)
+
+
+def test_exchange_only_people_see_just_the_gift_exchange(client, make_user, sign_in, admin):
+    user = make_user('Ron Example')
+    client.post(f'/admin/users/{user.id}', data={'name': user.name, 'is_active': '1',
+                                                'exchange_only': '1'})
+    assert user.exchange_only
+    assert 'Gift exchanges only' in client.get(f'/admin/users/{user.id}').get_data(as_text=True)
+    sign_in(user)
+    for path in ('/', '/exchange/', '/profile'):
+        page = client.get(path).get_data(as_text=True)
+        assert 'class="menu"' not in page and 'Sign out' in page
+        for hidden in ('/cookbook/', '/bowl/', '/games/', 'Bowl Pool', 'Cookbook'):
+            assert hidden not in page
+    assert 'Gift Exchanges' in client.get('/').get_data(as_text=True)
+    # Unticking brings everything back.
+    sign_in(admin)
+    client.post(f'/admin/users/{user.id}', data={'name': user.name, 'is_active': '1'})
+    assert not user.exchange_only

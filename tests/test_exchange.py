@@ -500,7 +500,7 @@ def test_invited_people_answer_at_the_top_of_the_front_page(client, family, open
     assert 'Maple Gifts' in page and '$60 limit, 4 items at most' in page
     assert 'Maple Stockings' in page and '$40 limit, 6 items at most' in page
     assert 'Your sign-ups' not in page                  # not repeated in the general table
-    assert page.index('Are you in for') < page.index('Family Cookbook')
+    assert page.index('Are you in for') < page.rindex('Family Cookbook')
 
     assert answer(client, gifts, 'in').headers['Location'] == '/'
     response = answer(client, stockings, 'out', next='/exchange/')

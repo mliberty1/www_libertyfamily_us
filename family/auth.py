@@ -4,6 +4,7 @@ from functools import wraps
 from flask import (Blueprint, abort, flash, g, redirect, render_template,
                    request, session, url_for)
 
+from .apps import visible_apps
 from .models import LoginToken, User, db
 from .validate import clean_email, clean_text
 
@@ -42,7 +43,8 @@ def load_user():
 
 @bp.app_context_processor
 def inject_user():
-    return {'current_user': g.get('user')}
+    user = g.get('user')
+    return {'current_user': user, 'menu_apps': visible_apps(user)}
 
 
 def login_required(view):

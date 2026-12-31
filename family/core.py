@@ -8,7 +8,7 @@ import threading
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect,
                    render_template, request, url_for)
 
-from .apps import APPS
+from .apps import visible_apps
 from .auth import login_required, safe_next
 from .exchange import home_summary
 from .models import STATUSES, Group, db
@@ -30,7 +30,8 @@ def index():
             if group.id not in exchange['group_ids'] and (
                     group.may_answer(g.user) or group.id in mine):
                 groups.append((group, mine.get(group.id)))
-    return render_template('index.html', apps=APPS, groups=groups, exchange=exchange)
+    return render_template('index.html', apps=visible_apps(g.user), groups=groups,
+                           exchange=exchange)
 
 
 @bp.route('/groups/<int:group_id>/membership', methods=['POST'])

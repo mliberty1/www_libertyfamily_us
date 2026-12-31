@@ -28,6 +28,9 @@
         {{ 'checked' if user.is_active or not user.id }}> Active (can sign in)</label>
     <label class="check"><input type="checkbox" name="is_admin" value="1"
         {{ 'checked' if user.is_admin }}> Admin</label>
+    <label class="check"><input type="checkbox" name="exchange_only" value="1"
+        {{ 'checked' if user.exchange_only }}> Gift exchanges only
+        <span class="hint">hides the cookbook, bowl pool, games, and the menu</span></label>
     <button type="submit">{{ 'Save' if user.id else 'Add' }}</button>
 </form>
 
