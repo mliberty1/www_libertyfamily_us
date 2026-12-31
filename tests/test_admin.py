@@ -284,7 +284,7 @@ def test_backup_is_a_readable_snapshot(client, admin, tmp_path):
 
 def test_browse_as_shows_the_other_persons_view(client, admin, make_user):
     pat = make_user('Pat Example', exchange_only=True)
-    assert b'Browse as' in client.get('/admin/users').data
+    assert b'>Browse<' in client.get('/admin/users').data
     response = client.post(f'/browse-as/{pat.id}')
     assert response.headers['Location'] == '/'
     page = client.get('/').get_data(as_text=True)

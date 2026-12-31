@@ -16,10 +16,10 @@
         <td>{{ user.memberships | selectattr('status', 'equalto', 'in') | map(attribute='group.name') | sort | join(', ') }}</td>
         <td>{% if user.is_admin %}<span class="pill in">Admin</span>{% endif %}
             {% if not user.is_active %}<span class="pill out">Inactive</span>{% endif %}</td>
-        <td>{% if user.is_active and user.id != current_user.id %}
+        <td class="actions">{% if user.is_active and user.id != current_user.id %}
             <form method="post" action="{{ url_for('auth.browse_as', user_id=user.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="quiet">Browse as</button>
+                <button type="submit">Browse</button>
             </form>{% endif %}</td>
     </tr>
     {% endfor %}
