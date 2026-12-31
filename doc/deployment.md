@@ -9,7 +9,7 @@ push to main
   -> POST https://www.libertyfamily.us/webhook/update  (Bearer DEPLOY_TOKEN)
   -> app sends SIGTERM to its gunicorn master
   -> systemd (Restart=always) runs deploy/family-start.sh
-       git reset --hard origin/main
+       git reset --hard origin/main, then re-exec the updated script
        pip install -r requirements.txt   (only when it changed)
        flask db upgrade                  (apply schema migrations)
        exec gunicorn wsgi:app on 127.0.0.1:8882
