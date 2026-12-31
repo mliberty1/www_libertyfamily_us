@@ -36,6 +36,13 @@
         </details>
         {% endif %}
     </header>
+    {% if browsing_as %}
+    <form class="browse-as" method="post" action="{{ url_for('auth.browse_stop') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        Browsing as <strong>{{ current_user.name }}</strong> (view-only)
+        <button type="submit">Stop</button>
+    </form>
+    {% endif %}
     <main class="{% block main_class %}{% endblock %}">
         {% for category, message in get_flashed_messages(with_categories=true) %}
             <p class="flash {{ category }}" role="status">{{ message }}</p>

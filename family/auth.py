@@ -11,6 +11,9 @@ from .validate import clean_email, clean_text
 bp = Blueprint('auth', __name__)
 
 SESSION_TOKEN_ID = 'token_id'
+SESSION_BROWSE_AS = 'browse_as'
+# What an admin may still post while browsing as someone else.
+BROWSE_AS_POSTS = ('auth.browse_stop', 'auth.logout')
 
 
 def login_url(token):
@@ -39,12 +42,30 @@ def load_user():
         return
     g.user = entry.user
     g.token = entry
+    return _browse_as()
+
+
+def _browse_as():
+    """Show an admin the site as another person sees it, view-only."""
+    g.real_user = None
+    target_id = session.get(SESSION_BROWSE_AS)
+    if target_id is None:
+        return
+    target = db.session.get(User, target_id)
+    if not g.user.is_admin or target is None or not target.is_active:
+        session.pop(SESSION_BROWSE_AS)
+        return
+    g.real_user, g.user, g.token = g.user, target, None
+    if request.method == 'POST' and request.endpoint not in BROWSE_AS_POSTS:
+        flash(f'Not saved: browsing as {target.display_name} is view-only.', 'error')
+        return redirect(safe_next(request.form.get('next')) or url_for('core.index'))
 
 
 @bp.app_context_processor
 def inject_user():
     user = g.get('user')
-    return {'current_user': user, 'menu_apps': visible_apps(user)}
+    return {'current_user': user, 'menu_apps': visible_apps(user),
+            'browsing_as': g.get('real_user') is not None}
 
 
 def login_required(view):
@@ -97,6 +118,24 @@ def logout():
     return redirect(url_for('core.index'))
 
 
+@bp.route('/browse-as/<int:user_id>', methods=['POST'])
+@admin_required
+def browse_as(user_id):
+    target = db.get_or_404(User, user_id)
+    if not target.is_active:
+        flash(f'{target.name} is inactive and cannot sign in.', 'error')
+        return redirect(url_for('admin.users'))
+    session[SESSION_BROWSE_AS] = target.id
+    return redirect(url_for('core.index'))
+
+
+@bp.route('/browse-as/stop', methods=['POST'])
+@login_required
+def browse_stop():
+    session.pop(SESSION_BROWSE_AS, None)
+    return redirect(url_for('admin.users'))
+
+
 @bp.route('/profile', methods=['GET', 'POST'])
 @login_required
 def profile():
@@ -117,7 +156,7 @@ def profile():
             db.session.commit()
             flash('Profile saved.', 'success')
             return redirect(url_for('auth.profile'))
-    return render_template('profile.html', user=user, link=login_url(g.token))
+    return render_template('profile.html', user=user, link=login_url(g.token) if g.token else None)
 
 
 @bp.route('/profile/new-link', methods=['POST'])

@@ -10,6 +10,11 @@ One list of people serves every sub-application.
   pool, and games from their front page, and the menu at the top right;
   they see only their gift exchange. It tidies what they are shown and
   is not access control: those pages are public.
+- **Browse as**: on the admin People page, "Browse as" shows an admin
+  the site exactly as that person sees it. A banner on every main-site
+  page says whose view it is, and "Stop" returns to the People page. It
+  is view-only: nothing can be saved or changed while browsing as
+  someone, and their login link is not shown.
 - **Login link** (`login_tokens`): `/login?token=...` signs a person in
   with no password, and the session lasts a year. A person can hold
   several links; links imported from the cookbook and the bowl pool keep

@@ -134,3 +134,7 @@ details.menu nav a, details.menu nav button.link { display: block; width: 100%; 
                    text-align: left; padding: 0.55rem 1rem; text-decoration: none; color: var(--fg); }
 details.menu nav a:hover, details.menu nav button.link:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 details.menu nav hr { border: 0; border-top: 1px solid var(--rule); margin: 0.3rem 0; width: 100%; }
+
+/* Admin "Browse as" banner */
+.browse-as { background: #fff3cd; color: #1a1a1a; border-bottom: 1px solid #e0c060; padding: 0.4rem 1rem; text-align: center; }
+.browse-as button { margin-left: 0.75rem; padding: 0.15rem 0.7rem; }

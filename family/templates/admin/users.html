@@ -6,7 +6,7 @@
 {% include "admin/_nav.html" %}
 <p><a class="button" href="{{ url_for('admin.user_new') }}">Add a person</a></p>
 <table>
-    <tr><th>Name</th><th>Email</th><th>Household</th><th>Groups</th><th></th></tr>
+    <tr><th>Name</th><th>Email</th><th>Household</th><th>Groups</th><th></th><th></th></tr>
     {% for user in users %}
     <tr class="{{ '' if user.is_active else 'inactive' }}">
         <td><a href="{{ url_for('admin.user_detail', user_id=user.id) }}">{{ user.name }}</a>
@@ -16,6 +16,11 @@
         <td>{{ user.memberships | selectattr('status', 'equalto', 'in') | map(attribute='group.name') | sort | join(', ') }}</td>
         <td>{% if user.is_admin %}<span class="pill in">Admin</span>{% endif %}
             {% if not user.is_active %}<span class="pill out">Inactive</span>{% endif %}</td>
+        <td>{% if user.is_active and user.id != current_user.id %}
+            <form method="post" action="{{ url_for('auth.browse_as', user_id=user.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="quiet">Browse as</button>
+            </form>{% endif %}</td>
     </tr>
     {% endfor %}
 </table>

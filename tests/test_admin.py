@@ -278,3 +278,46 @@ def test_backup_is_a_readable_snapshot(client, admin, tmp_path):
     connection = sqlite3.connect(copy)
     assert connection.execute('SELECT email FROM users').fetchall() == [('admin@example.com',)]
     connection.close()
+
+
+# --- Browse as ------------------------------------------------------------
+
+def test_browse_as_shows_the_other_persons_view(client, admin, make_user):
+    pat = make_user('Pat Example', exchange_only=True)
+    assert b'Browse as' in client.get('/admin/users').data
+    response = client.post(f'/browse-as/{pat.id}')
+    assert response.headers['Location'] == '/'
+    page = client.get('/').get_data(as_text=True)
+    assert 'Browsing as <strong>Pat Example</strong>' in page
+    assert 'Family Cookbook' not in page and 'class="menu"' not in page
+    assert client.get('/admin/users').status_code == 403
+    profile = client.get('/profile').get_data(as_text=True)
+    assert 'Pat Example' in profile and 'login link' not in profile
+
+
+def test_browse_as_is_view_only_and_stops(client, admin, make_user):
+    pat = make_user('Pat Example')
+    client.post(f'/browse-as/{pat.id}')
+    response = client.post('/profile', data={'nickname': 'Changed'})
+    assert response.status_code == 302
+    assert db.session.get(User, pat.id).nickname is None
+    client.post('/profile/new-link')
+    assert len(db.session.get(User, pat.id).active_tokens) == 1
+    assert client.post('/browse-as/stop').headers['Location'] == '/admin/users'
+    assert client.get('/admin/users').status_code == 200
+    assert 'Browsing as' not in client.get('/').get_data(as_text=True)
+
+
+def test_browse_as_needs_admin_and_an_active_person(client, make_user, sign_in):
+    pat = make_user('Pat Example')
+    gone = make_user('Gone Example', is_active=False)
+    sign_in(make_user('Sam Example'))
+    assert client.post(f'/browse-as/{pat.id}').status_code == 403
+    assert 'Browsing as' not in client.get('/').get_data(as_text=True)
+    sign_in(make_user('Admin Person', is_admin=True))
+    client.post(f'/browse-as/{gone.id}')
+    assert 'Browsing as' not in client.get('/').get_data(as_text=True)
+    client.post(f'/browse-as/{pat.id}')
+    pat.is_active = False
+    db.session.commit()
+    assert 'Admin Person' in client.get('/').get_data(as_text=True)
