@@ -97,7 +97,7 @@ def test_a_page_that_is_not_a_feed_is_an_error(feeds):
     assert 'no headlines' in good.error
 
 
-def test_news_page_is_public_and_filters_by_source(client, feeds):
+def test_news_page_filters_by_source(client, admin, feeds):
     good, bad, _pages = feeds
     fetch.refresh_all()
     bad.items.append(NewsItem(guid='b', title='Other story', link='https://broken.example/b',
@@ -106,7 +106,6 @@ def test_news_page_is_public_and_filters_by_source(client, feeds):
     page = client.get('/news/').get_data(as_text=True)
     assert 'Storm &amp; flood' in page and 'Other story' in page
     assert 'href="https://example.com/storm" target="_blank" rel="noopener noreferrer"' in page
-    assert 'Manage feeds' not in page
     page = client.get(f'/news/?source={bad.id}').get_data(as_text=True)
     assert 'Other story' in page and 'Storm' not in page
     bad.is_active = False
@@ -114,13 +113,13 @@ def test_news_page_is_public_and_filters_by_source(client, feeds):
     assert 'Other story' not in client.get('/news/').get_data(as_text=True)
 
 
-def test_combined_list_limits_each_feed(client, feeds, monkeypatch):
+def test_combined_list_limits_each_feed(client, admin, feeds, monkeypatch):
     good, _bad, _pages = feeds
     from family import news
     monkeypatch.setattr(news, 'PER_FEED', 2)
     fetch.refresh_all()
-    assert client.get('/news/').get_data(as_text=True).count('<li>') == 2
-    assert client.get(f'/news/?source={good.id}').get_data(as_text=True).count('<li>') == 3
+    assert client.get('/news/').get_data(as_text=True).count('<li>\n') == 2
+    assert client.get(f'/news/?source={good.id}').get_data(as_text=True).count('<li>\n') == 3
 
 
 def test_ago():
@@ -164,10 +163,15 @@ def test_feed_admin_adds_hides_and_removes(client, admin, feeds):
     assert NewsItem.query.filter_by(feed_id=new.id).count() == 0
 
 
-def test_news_card_hidden_for_exchange_only_people(client, make_user, sign_in):
-    assert b'/news/' in client.get('/').data
-    sign_in(make_user('Pat Example', exchange_only=True))
+def test_news_is_for_admins_only(client, make_user, sign_in):
     assert b'/news/' not in client.get('/').data
+    assert client.get('/news/').status_code == 302
+    sign_in(make_user('Pat Example'))
+    assert b'/news/' not in client.get('/').data
+    assert client.get('/news/').status_code == 403
+    sign_in(make_user('Admin Person', is_admin=True))
+    assert b'/news/' in client.get('/').data
+    assert client.get('/news/').status_code == 200
 
 
 def test_refresh_command(app, feeds):

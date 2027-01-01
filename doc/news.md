@@ -2,7 +2,12 @@
 
 `/news/` shows recent headlines from a short list of news organizations.
 It is optional reading: a card on the front page and a menu entry, with
-nothing sent by email. The page is public and holds no family data.
+nothing sent by email.
+
+The feature is on trial: only admins see the card and the menu entry,
+and only admins can open the page. To open it to everyone, remove
+`news` from `ADMIN_ONLY` in `family/apps.py` and the `admin_required`
+line on the page in `family/news/__init__.py`.
 
 Each headline links to the story on the publisher's own site. Only the
 headline, a short plain-text summary, the link, and the time are stored.

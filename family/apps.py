@@ -23,11 +23,17 @@ APPS = (
            'Headlines from reliable, straightforward sources.'),
 )
 
+# On trial: offered to, and open to, admins only.
+ADMIN_ONLY = ('news',)
+
+
 def visible_apps(user):
     """The sub-applications to offer a person (None when signed out).
     Someone marked gift-exchange-only is shown nothing else."""
     if user is not None and user.exchange_only:
         return tuple(app for app in APPS if app.key == 'exchange')
+    if user is None or not user.is_admin:
+        return tuple(app for app in APPS if app.key not in ADMIN_ONLY)
     return APPS
 
 

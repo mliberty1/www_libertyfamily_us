@@ -25,6 +25,7 @@ def ago(when):
 
 
 @bp.route('/')
+@admin_required        # on trial; see ADMIN_ONLY in family/apps.py
 def index():
     feeds = NewsFeed.query.filter_by(is_active=True).order_by(NewsFeed.name).all()
     chosen = next((f for f in feeds if f.id == request.args.get('source', type=int)), None)
