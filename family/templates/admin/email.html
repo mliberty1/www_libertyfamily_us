@@ -5,7 +5,7 @@
 {% include "admin/_nav.html" %}
 {% set audience = form.get('audience', 'chosen') %}
 <form method="post" class="stack"
-      onsubmit="return confirm('Send this email now?')">
+      onsubmit="return event.submitter?.value === 'preview' || confirm('Send this email now?')">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Send to
         <select name="audience" id="audience">
@@ -28,8 +28,12 @@
     <label>Message
         <span class="hint">{{ '{{ display_name }}' }}, {{ '{{ name }}' }} and {{ '{{ login_url }}' }} are filled in per person</span>
         <textarea name="body" rows="14" required>{{ form.get('body', default_body) }}</textarea></label>
-    <button type="submit">Send</button>
+    <div class="buttons">
+        <button type="submit" name="action" value="preview" class="quiet">Update preview</button>
+        <button type="submit" name="action" value="send">Send</button>
+    </div>
 </form>
+{% include "admin/_email_preview.html" %}
 <script>
     const audience = document.getElementById('audience');
     const chosen = document.getElementById('chosen');

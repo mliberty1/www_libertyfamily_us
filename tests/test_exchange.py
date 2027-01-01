@@ -595,6 +595,11 @@ def test_invitation_and_reminder_emails(client, family, open_year, outbox):
     assert 'Goes to 3: Ann Example, Art Example, Bea Example.' in page
     assert 'How it reads for Ann Example' in page and '- Gifts ($60 limit, 4 items at most)' in page
 
+    url = f'/exchange/admin/circles/{family["circle"].id}/{YEAR}/email'
+    page = client.post(url, data={'kind': 'invite', 'action': 'preview', 'subject': 'New {{ year }}',
+                                  'body': 'Edited for {{ display_name }}'}).get_data(as_text=True)
+    assert f'New {YEAR}' in page and 'Edited for Ann' in page and outbox == []
+
     assert b'Sent 3 email(s).' in email(client, family, 'invite').data
     to, subject, body = outbox[0]
     assert to == 'Ann Example <ann@example.com>' and subject == f'Maple {YEAR} gift exchange: are you in?'

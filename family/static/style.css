@@ -149,3 +149,4 @@ details.menu nav hr { border: 0; border-top: 1px solid var(--rule); margin: 0.3r
 .news li > a:visited { color: color-mix(in srgb, var(--fg) 60%, transparent); }
 .news p { margin: 0.3rem 0 0; }
 td.feed-url { word-break: break-all; font-size: 0.85rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }

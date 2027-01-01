@@ -31,6 +31,14 @@ def render(text, user, extra=None):
         raise MailError(f'template error: {ex}') from ex
 
 
+def preview(user, subject, body, extra=None):
+    """(user, subject, body, error) as the email would read for one person."""
+    try:
+        return user, render(subject, user, extra), render(body, user, extra), None
+    except MailError as ex:
+        return user, subject, None, str(ex)
+
+
 def _post(to_address, subject, body):
     config = current_app.config
     missing = [k for k in ('MAILGUN_API_KEY', 'MAILGUN_DOMAIN', 'EMAIL_FROM')

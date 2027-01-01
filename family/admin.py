@@ -235,9 +235,9 @@ def _recipients():
 @bp.route('/email', methods=['GET', 'POST'])
 @admin_required
 def email():
-    if request.method == 'POST':
-        subject = (request.form.get('subject') or '').strip()
-        body = (request.form.get('body') or '').strip()
+    subject = (request.form.get('subject') or '').strip()
+    body = (request.form.get('body') or '').strip()
+    if request.method == 'POST' and request.form.get('action') != 'preview':
         try:
             if not subject or not body:
                 raise ValueError('a subject and a message are required')
@@ -255,8 +255,14 @@ def email():
                 flash(f'Not sent to {person.name}: {reason}', 'error')
             if not failures:
                 return redirect(url_for('admin.email'))
+    # Preview for the first recipient, or for the admin until some are chosen.
+    try:
+        reader = (_recipients() or [g.user])[0]
+    except ValueError:
+        reader = g.user
     return render_template(
         'admin/email.html', form=request.form,
+        preview=mail.preview(reader, subject or DEFAULT_SUBJECT, body or DEFAULT_BODY),
         default_subject=DEFAULT_SUBJECT, default_body=DEFAULT_BODY,
         groups=Group.query.order_by(Group.year.desc(), Group.name).all(),
         people=User.query.filter_by(is_active=True).order_by(User.name).all(),

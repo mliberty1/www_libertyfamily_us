@@ -321,3 +321,17 @@ def test_browse_as_needs_admin_and_an_active_person(client, make_user, sign_in):
     pat.is_active = False
     db.session.commit()
     assert 'Admin Person' in client.get('/').get_data(as_text=True)
+
+
+def test_email_preview_updates_without_sending(client, admin, make_user, mailgun):
+    assert 'How it reads for Admin Person' in client.get('/admin/email').get_data(as_text=True)
+    pat = make_user('Pat Example', 'pat@example.com', nickname='Patty')
+    data = {'action': 'preview', 'audience': 'chosen', 'user_ids': [pat.id],
+            'subject': 'Note for {{ display_name }}', 'body': 'Dear {{ display_name }}, edited text'}
+    page = client.post('/admin/email', data=data).get_data(as_text=True)
+    assert 'How it reads for Pat Example' in page
+    assert 'Note for Patty' in page and 'Dear Patty, edited text' in page
+    assert 'Dear {{ display_name }}, edited text' in page      # the draft is kept
+    assert mailgun.sent == [] and EmailLog.query.count() == 0
+    page = client.post('/admin/email', data={**data, 'body': '{{ oops'}).get_data(as_text=True)
+    assert 'cannot be sent as written' in page and mailgun.sent == []

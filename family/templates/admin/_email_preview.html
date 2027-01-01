@@ -1,0 +1,9 @@
+{# The rendered email for one recipient. preview = (person, subject, body, error) #}
+{% if preview %}
+<h2 id="preview">How it reads for {{ preview[0].name }}</h2>
+{% if preview[3] %}<p class="flash error">This message cannot be sent as written: {{ preview[3] }}</p>
+{% else %}
+<p><strong>Subject:</strong> {{ preview[1] }}</p>
+<pre class="preview">{{ preview[2] }}</pre>
+{% endif %}
+{% endif %}

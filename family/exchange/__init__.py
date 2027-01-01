@@ -439,7 +439,7 @@ def admin_email(circle_id, year):
         abort(404)
     people = _email_audience(kind, entries)
     back = url_for('exchange.admin_year', circle_id=circle.id, year=year)
-    if request.method == 'POST':
+    if request.method == 'POST' and request.form.get('action') != 'preview':
         subject = (request.form.get('subject') or '').strip()
         body = (request.form.get('body') or '').strip()
         try:
@@ -460,12 +460,10 @@ def admin_email(circle_id, year):
             return redirect(back)
     preview = None
     if people:
-        values = _email_values(people[0], circle, year, entries)
-        try:
-            preview = (people[0], mail.render(request.form.get('body') or EMAILS[kind]['body'],
-                                              people[0], values))
-        except mail.MailError:
-            preview = None
+        preview = mail.preview(
+            people[0], request.form.get('subject') or EMAILS[kind]['subject'],
+            request.form.get('body') or EMAILS[kind]['body'],
+            _email_values(people[0], circle, year, entries))
     return render_template('exchange/admin_email.html', circle=circle, year=year, kind=kind,
                            email=EMAILS[kind], people=people, preview=preview, back=back,
                            form=request.form)

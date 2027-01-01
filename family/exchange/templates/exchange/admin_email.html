@@ -8,7 +8,7 @@
    {% else %}There is nobody to send this to yet.{% endif %}</p>
 {% set missing = people | rejectattr('email') | list %}
 {% if missing %}<p class="flash error">No email address for {{ missing | map(attribute='name') | join(', ') }}.</p>{% endif %}
-<form method="post" class="stack wide-stack" onsubmit="return confirm('Send this email now?')">
+<form method="post" class="stack wide-stack" onsubmit="return event.submitter?.value === 'preview' || confirm('Send this email now?')">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="kind" value="{{ kind }}">
     <label>Subject
@@ -18,11 +18,11 @@
             {{ '{{ exchanges }}' }} (what they are asked about, with limits),
             {{ '{{ assignments }}' }} (who they have, with limits), {{ '{{ circle }}' }}, {{ '{{ year }}' }}</span>
         <textarea name="body" rows="16" required>{{ form.get('body', email.body) }}</textarea></label>
-    <button type="submit" {{ 'disabled' if not people }}>Send to {{ people | length }}</button>
-    <a href="{{ back }}">Back</a>
+    <div class="buttons">
+        <button type="submit" name="action" value="preview" class="quiet">Update preview</button>
+        <button type="submit" name="action" value="send" {{ 'disabled' if not people }}>Send to {{ people | length }}</button>
+        <a href="{{ back }}">Back</a>
+    </div>
 </form>
-{% if preview %}
-<h2>How it reads for {{ preview[0].name }}</h2>
-<pre class="preview">{{ preview[1] }}</pre>
-{% endif %}
+{% include "admin/_email_preview.html" %}
 {% endblock %}
