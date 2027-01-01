@@ -15,10 +15,13 @@
                 {% if status == 'in' %}<span class="pill in">You are in</span>
                 {% elif status == 'out' %}<span class="pill out">You are out</span>
                 {% else %}<span class="pill">Please answer</span>{% endif %}
-                <button name="status" value="in" class="{{ 'quiet' if status == 'in' }}"
-                        {{ 'disabled' if status == 'in' }}>In</button>
-                <button name="status" value="out" class="quiet"
-                        {{ 'disabled' if status == 'out' }}>Out</button>
+                {# Both look alike until one is chosen; the chosen one is filled. #}
+                {% for value, label in (('in', 'In'), ('out', 'Out')) %}
+                <button name="status" value="{{ value }}"
+                        class="{{ 'chosen' if status == value else 'quiet' }}"
+                        aria-pressed="{{ 'true' if status == value else 'false' }}"
+                        {{ 'disabled' if status == value }}>{{ '✓ ' if status == value }}{{ label }}</button>
+                {% endfor %}
             </div>
         </form>
         {% endfor %}

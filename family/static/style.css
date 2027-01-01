@@ -115,6 +115,7 @@ summary { cursor: pointer; font-weight: 600; }
 .signup-what { display: grid; }
 .signup-answer { display: flex; gap: 0.5rem; align-items: center; }
 .signup-answer button { padding: 0.5rem 1.4rem; }
+.signup-answer button.chosen:disabled { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 button:disabled { opacity: 0.45; cursor: default; }
 pre.preview { white-space: pre-wrap; border: 1px solid var(--rule); border-radius: 0.4rem;
               padding: 0.8rem 1rem; font: inherit; }
