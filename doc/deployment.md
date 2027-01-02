@@ -92,3 +92,13 @@ curl -s https://www.libertyfamily.us/healthz
 The first start installs the requirements into the empty venv. Until this
 setup is done, the deploy job of each push fails at the webhook step; re-run
 it from the Actions page afterwards.
+
+## Site icon and home-screen install
+
+`family/static/favicon.svg` is the site icon: a bell with a heart. The
+`app-icon-*.png` files are the same art on a square background, made
+with `rsvg-convert -w SIZE`; phones round the corners themselves.
+`family/templates/_icons.html` links the icon and
+`family/static/manifest.json`, which lets a phone add the site to its
+home screen as a full-screen app. The cookbook and the bowl pool keep
+their own icons.

@@ -114,3 +114,15 @@ def test_exchange_only_people_see_just_the_gift_exchange(client, make_user, sign
     sign_in(admin)
     client.post(f'/admin/users/{user.id}', data={'name': user.name, 'is_active': '1'})
     assert not user.exchange_only
+
+
+def test_site_icon_and_home_screen_install(client):
+    page = client.get('/').get_data(as_text=True)
+    assert '<link rel="manifest" href="/static/manifest.json">' in page
+    paths = ['/static/favicon.svg', '/static/app-icon-180.png']
+    assert all(f'href="{path}"' in page for path in paths)
+    manifest = client.get('/static/manifest.json').get_json()
+    assert (manifest['display'], manifest['start_url']) == ('standalone', '/')
+    for path in paths + [icon['src'] for icon in manifest['icons']]:
+        assert client.get(path).status_code == 200
+    assert 'rel="manifest"' in client.get('/games/oh-hell').get_data(as_text=True)
