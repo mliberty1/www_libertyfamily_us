@@ -48,6 +48,29 @@ def set_membership(group_id):
     return redirect(safe_next(request.form.get('next')) or url_for('core.index'))
 
 
+@bp.route('/manifest.json')
+def manifest():
+    """What a phone reads when the site is added to its home screen. For a
+    signed-in person the icon opens their own login link, so the installed
+    app is signed in without pasting a code."""
+    start = url_for('auth.login', token=g.token.token) if g.token else url_for('core.index')
+    icon = lambda name: url_for('static', filename=name)    # noqa: E731
+    response = jsonify({
+        'id': '/', 'name': 'Family', 'short_name': 'Family',
+        'start_url': start, 'scope': '/', 'display': 'standalone',
+        'theme_color': '#1f6f5c', 'background_color': '#fbfaf7',
+        'icons': [
+            {'src': icon('favicon.svg'), 'sizes': 'any', 'type': 'image/svg+xml',
+             'purpose': 'any'},
+            {'src': icon('app-icon-192.png'), 'sizes': '192x192', 'type': 'image/png',
+             'purpose': 'any maskable'},
+            {'src': icon('app-icon-512.png'), 'sizes': '512x512', 'type': 'image/png',
+             'purpose': 'any maskable'},
+        ]})
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @bp.route('/healthz')
 def healthz():
     """Liveness check that also reports the running commit."""

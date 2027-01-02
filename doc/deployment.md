@@ -98,7 +98,12 @@ it from the Actions page afterwards.
 `family/static/favicon.svg` is the site icon: a bell with a heart. The
 `app-icon-*.png` files are the same art on a square background, made
 with `rsvg-convert -w SIZE`; phones round the corners themselves.
-`family/templates/_icons.html` links the icon and
-`family/static/manifest.json`, which lets a phone add the site to its
-home screen as a full-screen app. The cookbook and the bowl pool keep
-their own icons.
+`family/templates/_icons.html` links the icon and `/manifest.json`,
+which lets a phone add the site to its home screen as a full-screen
+app. The cookbook and the bowl pool keep their own icons.
+
+For a signed-in person the manifest's start address is their own login
+link, so the installed app opens signed in; an iPhone keeps a separate
+login for home-screen apps and would otherwise ask for the code. The
+icon is then as private as the link, and stops working if the link is
+reissued: remove it and add it again.

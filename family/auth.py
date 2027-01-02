@@ -100,6 +100,9 @@ def login():
     target = safe_next(request.values.get('next'))
     if presented:
         entry = LoginToken.find_valid(presented)
+        if entry and g.token is not None and entry.id == g.token.id:
+            # An installed home-screen icon opens the link on every launch.
+            return redirect(target or url_for('core.index'))
         if entry:
             sign_in(entry)
             flash(f'Welcome, {entry.user.display_name}!', 'success')

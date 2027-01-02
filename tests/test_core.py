@@ -118,11 +118,35 @@ def test_exchange_only_people_see_just_the_gift_exchange(client, make_user, sign
 
 def test_site_icon_and_home_screen_install(client):
     page = client.get('/').get_data(as_text=True)
-    assert '<link rel="manifest" href="/static/manifest.json">' in page
+    assert '<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">' in page
     paths = ['/static/favicon.svg', '/static/app-icon-180.png']
     assert all(f'href="{path}"' in page for path in paths)
-    manifest = client.get('/static/manifest.json').get_json()
+    manifest = client.get('/manifest.json').get_json()
     assert (manifest['display'], manifest['start_url']) == ('standalone', '/')
     for path in paths + [icon['src'] for icon in manifest['icons']]:
         assert client.get(path).status_code == 200
     assert 'rel="manifest"' in client.get('/games/oh-hell').get_data(as_text=True)
+
+
+def test_home_screen_icon_opens_a_signed_in_persons_link(app, client, make_user, sign_in):
+    pat = make_user('Pat Example')
+    sign_in(pat)
+    response = client.get('/manifest.json')
+    assert 'no-store' in response.headers['Cache-Control']
+    manifest = response.get_json()
+    assert manifest['start_url'] == f'/login?token={pat.active_tokens[-1].token}'
+    assert manifest['id'] == '/'
+
+    fresh = app.test_client()                     # the installed app: no session yet
+    assert fresh.get(manifest['start_url']).headers['Location'] == '/'
+    assert 'Welcome, Pat Example' in fresh.get('/').get_data(as_text=True)
+    # Later launches open the same link, and are quiet.
+    assert fresh.get(manifest['start_url']).headers['Location'] == '/'
+    page = fresh.get('/').get_data(as_text=True)
+    assert 'Pat Example' in page and 'Welcome' not in page
+
+
+def test_browsing_as_someone_gives_a_plain_manifest(client, admin, make_user):
+    pat = make_user('Pat Example')
+    client.post(f'/browse-as/{pat.id}')
+    assert client.get('/manifest.json').get_json()['start_url'] == '/'
