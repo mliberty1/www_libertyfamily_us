@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Help - Family{% endblock %}
+{% block content %}
+<h1>Help</h1>
+
+<h2>Signing in</h2>
+<p>There are no passwords. Each person has a personal link, sent by email. Opening the
+   link signs you in on that device, and you stay signed in for a year.</p>
+<ul>
+    <li>Your link is on your <a href="{{ url_for('auth.profile') }}">profile page</a> while
+        you are signed in. Open it on another device to sign in there.</li>
+    <li>Keep the link to yourself. Anyone who has it can sign in as you.</li>
+    <li>Lost it? Ask Matt for a new one.</li>
+</ul>
+
+<h2>Add this site to your phone as an app</h2>
+<p>This puts a Family icon on your home screen that opens the site full-screen, like any
+   other app.</p>
+{% if current_user %}
+<p>You are signed in as {{ current_user.display_name }}, so the icon you add now will open
+   signed in as you.</p>
+{% else %}
+<p class="flash error">You are not signed in. Open your personal link in the browser
+   first, then follow the steps below, so that the icon opens signed in as you.</p>
+{% endif %}
+
+<h3>iPhone or iPad</h3>
+<ol>
+    <li>Open your personal link in <strong>Safari</strong>.</li>
+    <li>Tap the <strong>Share</strong> button, the square with an arrow pointing up.</li>
+    <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+    <li>Tap <strong>Add</strong>.</li>
+</ol>
+
+<h3>Android</h3>
+<ol>
+    <li>Open your personal link in <strong>Chrome</strong>.</li>
+    <li>Tap the <strong>⋮</strong> menu at the top right.</li>
+    <li>Tap <strong>Add to Home screen</strong>, then <strong>Install</strong>.</li>
+</ol>
+
+<h3>If the icon asks you to sign in</h3>
+<ul>
+    <li>Remove the icon, open your personal link in the browser, and add the icon again.</li>
+    <li>Or tap <strong>Sign in</strong> in the app and paste the code from the end of your
+        link, the part after <code>token=</code>.</li>
+    <li>If you get a new link, the old icon stops working. Remove it and add it again.</li>
+</ul>
+
+<h2>Something not working?</h2>
+<p>Ask Matt.</p>
+{% endblock %}

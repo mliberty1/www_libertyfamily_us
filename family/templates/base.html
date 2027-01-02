@@ -13,6 +13,7 @@
     <header>
         <a class="site-name" href="{{ url_for('core.index') }}">Family</a>
         {% macro account() %}
+            <a href="{{ url_for('core.help_page') }}">Help</a>
             {% if current_user %}
                 {% if current_user.is_admin %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
                 <a href="{{ url_for('auth.profile') }}">{{ current_user.display_name }}</a>

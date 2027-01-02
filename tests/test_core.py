@@ -150,3 +150,14 @@ def test_browsing_as_someone_gives_a_plain_manifest(client, admin, make_user):
     pat = make_user('Pat Example')
     client.post(f'/browse-as/{pat.id}')
     assert client.get('/manifest.json').get_json()['start_url'] == '/'
+
+
+def test_help_page_and_menu_link(client, make_user, sign_in):
+    assert 'href="/help">Help</a>' in client.get('/').get_data(as_text=True)
+    page = client.get('/help').get_data(as_text=True)
+    assert 'Add to Home Screen' in page and 'Android' in page
+    assert 'You are not signed in' in page
+    sign_in(make_user('Pat Example', exchange_only=True))
+    assert 'href="/help">Help</a>' in client.get('/').get_data(as_text=True)
+    page = client.get('/help').get_data(as_text=True)
+    assert 'signed in as Pat Example' in page and 'You are not signed in' not in page

@@ -48,6 +48,11 @@ def set_membership(group_id):
     return redirect(safe_next(request.form.get('next')) or url_for('core.index'))
 
 
+@bp.route('/help')
+def help_page():
+    return render_template('help.html')
+
+
 @bp.route('/manifest.json')
 def manifest():
     """What a phone reads when the site is added to its home screen. For a
